@@ -21,7 +21,7 @@ reset:         ## stop everything and delete the database volumes
 test: test-backend test-data test-frontend  ## everything except the live LLM tests
 
 test-backend:  ## backend unit + mocked API tests (no LLM, no database)
-	$(COMPOSE) run --rm --no-deps backend sh -c "pip install -q -r requirements-dev.txt && python -m unittest tests.test_guards tests.test_api_mocked -v"
+	$(COMPOSE) run --rm --no-deps backend sh -c "pip install -q -r requirements-dev.txt && python -m unittest tests.test_guards tests.test_answers tests.test_api_mocked -v"
 
 test-data:     ## checks against the seeded graph (needs the stack running)
 	$(COMPOSE) exec backend python -m unittest tests.test_data -v

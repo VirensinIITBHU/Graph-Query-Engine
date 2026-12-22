@@ -1,8 +1,10 @@
 const QUESTIONS = [
-  "Which products are on the most billing documents?",
-  "Find sales orders that have a delivery but no billing document.",
-  "Trace the full order-to-cash flow for sales order 740543.",
-  "What are the top bottleneck sales orders?",
+  "Where do orders get stuck?",
+  "Which orders had their invoice cancelled?",
+  "Which products are on the most invoices?",
+  "Trace order 740543 from start to finish.",
+  "Sabse zyada order kis customer ne diye?",
+  "कितने ऑर्डर की डिलीवरी अभी नहीं हुई?",
 ];
 
 export default function SuggestedQuestions({ onPick }: { onPick: (q: string) => void }) {

@@ -1,6 +1,6 @@
 import ChatPanel from "@/components/chat/ChatPanel";
-import GraphPanel from "@/components/graph/GraphPanel";
 import Header from "@/components/Header";
+import MainPanel from "@/components/MainPanel";
 import StatusBanner from "@/components/StatusBanner";
 import { AppStateProvider } from "@/lib/app-context";
 
@@ -12,7 +12,7 @@ export default function Page() {
         <StatusBanner />
         <div className="flex min-h-0 flex-1 gap-4">
           <section className="min-w-0 flex-[7]">
-            <GraphPanel />
+            <MainPanel />
           </section>
           <section className="flex min-w-[360px] flex-[3] min-h-0">
             <ChatPanel />

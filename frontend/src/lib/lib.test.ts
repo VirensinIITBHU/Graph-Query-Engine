@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { appReducer, initialAppState } from "./app-state";
 import { appendMessage, newSession, parseStoredSessions, titleFrom } from "./chat-sessions";
-import { filterGraph, focusSubgraph, frameOf, isHighlightedLink, nodeColor, nodeSize, endpointId, TYPE_COLORS } from "./graph-utils";
+import { filterGraph, focusSubgraph, frameOf, isHighlightedLink, nodeColor, nodeSize, endpointId, HIGHLIGHT_COLOR, TYPE_COLORS } from "./graph-utils";
+import { daysBetween, formatCell, columnTitle, nextStep, ordersIn, STAGES } from "./orders";
+import { readEvents } from "./sse";
 import type { GraphData, GraphNode } from "./types";
 
 const node = (id: string, label: GraphNode["label"], pagerank: number | null = 0.1): GraphNode => ({
@@ -24,6 +26,53 @@ describe("app state reducer", () => {
   it("returns the same state when nothing changes", () => {
     expect(appReducer(initialAppState, { type: "clearHighlight" })).toBe(initialAppState);
     expect(appReducer(initialAppState, { type: "select", id: null })).toBe(initialAppState);
+  });
+});
+
+describe("tabs", () => {
+  it("opens on the overview, and 'show in graph' switches to the network", () => {
+    expect(initialAppState.tab).toBe("overview");
+    const s = appReducer({ ...initialAppState, selectedId: "1" }, { type: "showInGraph", ids: ["a", "a"] });
+    expect(s).toEqual({ tab: "network", highlightedIds: ["a"], selectedId: null });
+    expect(appReducer(s, { type: "tab", tab: "overview" }).highlightedIds).toEqual(["a"]);
+  });
+});
+
+describe("orders and replay", () => {
+  const event = (date: string | null) => ({ kind: "ordered" as const, date, id: "1", amount: null });
+
+  it("stops the replay on the last event", () => {
+    expect(nextStep(0, 3)).toBe(1);
+    expect(nextStep(2, 3)).toBe(2);
+    expect(nextStep(0, 0)).toBe(0);
+  });
+
+  it("counts days between events", () => {
+    expect(daysBetween(event("2025-04-03"), event("2025-07-24"))).toBe(112);
+    expect(daysBetween(event(null), event("2025-07-24"))).toBeNull();
+  });
+
+  it("puts every order in the first stage and only valid invoices in the last", () => {
+    const orders = (["no_delivery", "not_invoiced", "invoice_cancelled", "invoiced"] as const).map((status, i) => ({
+      id: String(i), customer: "c", amount: 1, status, date: "2025-04-02",
+    }));
+    expect(STAGES.map((s) => ordersIn(orders, s.statuses).length)).toEqual([4, 3, 2, 1]);
+  });
+
+  it("formats cells and column names for people", () => {
+    expect(formatCell("invoice_cancelled")).toBe("Invoice cancelled");
+    expect(formatCell(null)).toBe("—");
+    expect(columnTitle("customerName")).toBe("Customer name");
+  });
+});
+
+describe("answer stream", () => {
+  it("handles events split across chunks", () => {
+    const first = readEvents('event: step\ndata: {"step":"reading"}\n\nevent: ans');
+    expect(first.events).toEqual([{ name: "step", data: { step: "reading" } }]);
+    const second = readEvents(first.rest + 'wer\ndata: {"text":"a\\n\\nb"}\n\n');
+    expect(second.events).toEqual([{ name: "answer", data: { text: "a\n\nb" } }]);
+    expect(second.rest).toBe("");
   });
 });
 
@@ -65,15 +114,21 @@ describe("graph helpers", () => {
     ],
   };
 
-  it("colours highlighted nodes red and the selected node white", () => {
-    expect(nodeColor(node("1", "SalesOrder"), new Set(["1"]), null)).toBe("#ef4444");
+  it("colours highlighted nodes in the highlight colour and the selected node white", () => {
+    expect(nodeColor(node("1", "SalesOrder"), new Set(["1"]), null)).toBe(HIGHLIGHT_COLOR);
     expect(nodeColor(node("1", "SalesOrder"), new Set(), "1")).toBe("#ffffff");
     expect(nodeColor(node("2", "Delivery"), new Set(), null)).toBe(TYPE_COLORS.Delivery);
   });
 
+  it("dims cancelled invoices and finds records by name", () => {
+    expect(nodeColor({ ...node("9", "BillingDocument"), status: "cancelled" }, new Set(), null)).not.toBe(TYPE_COLORS.BillingDocument);
+    const named = { nodes: [{ ...node("9", "Customer"), name: "Nguyen-Davis" }], links: [] };
+    expect(filterGraph(named, new Set(["Customer"]), "nguyen").nodes).toHaveLength(1);
+  });
+
   it("caps node size", () => {
     expect(nodeSize(node("1", "SalesOrder", 0))).toBe(1);
-    expect(nodeSize(node("1", "SalesOrder", 999))).toBe(25);
+    expect(nodeSize(node("1", "SalesOrder", 999))).toBe(6);
   });
 
   it("reads link endpoints whether they are ids or objects", () => {

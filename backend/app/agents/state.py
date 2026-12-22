@@ -1,13 +1,13 @@
-from typing import TypedDict, Annotated, List, Dict, Any
-from langgraph.graph.message import add_messages
-from langchain_core.messages import BaseMessage
+from typing import Any, Dict, List, Optional, TypedDict
 
 
 class GraphQAState(TypedDict):
-    messages: Annotated[List[BaseMessage], add_messages]
     original_question: str
     history: str                      # earlier turns of this chat, as context for follow-ups only
     is_in_domain: bool
+    language: str                     # en, hi (Devanagari) or hinglish
+    query_name: Optional[str]         # the verified query in use; None when the model writes its own
+    query_params: Dict[str, Any]
     generated_cypher: str
     db_results: List[Dict[str, Any]]
     row_count: int
@@ -16,3 +16,4 @@ class GraphQAState(TypedDict):
     error_message: str
     retry_count: int
     final_answer: str
+    checked: bool                     # every ID and number in the answer was found in the rows

@@ -1,9 +1,9 @@
 """
 One-shot setup, run by the `seed` container: make sure the read-only account exists with the
-configured password, then load the graph (skipped when data is already present).
+configured password, then load the graph (skipped when an up-to-date one is already present).
 
-  python -m cli.bootstrap            # seed only if the graph is empty
-  FORCE_SEED=1 python -m cli.bootstrap   # re-run the seed anyway (safe: loads use MERGE)
+  python -m cli.bootstrap            # seed if the graph is empty or outdated
+  FORCE_SEED=1 python -m cli.bootstrap   # rebuild the graph anyway
 """
 import os
 import re
@@ -40,18 +40,17 @@ def ensure_readonly_user() -> None:
     print(f"Read-only account '{user}' is ready.")
 
 
-def graph_is_seeded() -> bool:
-    with get_admin_driver().session() as session:
-        count = session.run("MATCH (so:SalesOrder) RETURN count(so) AS n").single()["n"]
-    return count > 0
-
-
 def main() -> None:
+    from app.services.graph_builder import DATA_VERSION, GraphBuilder
+
     try:
         ensure_readonly_user()
-        if graph_is_seeded() and os.getenv("FORCE_SEED") != "1":
-            print("Graph already contains data; skipping seed. Set FORCE_SEED=1 to re-run.")
+        version = GraphBuilder().current_version()
+        if version == DATA_VERSION and os.getenv("FORCE_SEED") != "1":
+            print("Graph is up to date; skipping seed. Set FORCE_SEED=1 to rebuild it anyway.")
             return
+        if version is not None:
+            print(f"Rebuilding the graph (loaded version {version}, current version {DATA_VERSION}).")
         from cli.seed_db import main as seed
         seed()
     finally:

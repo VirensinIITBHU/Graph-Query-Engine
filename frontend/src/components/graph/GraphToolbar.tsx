@@ -1,7 +1,7 @@
 "use client";
 
 import { Box, Layers, Search } from "lucide-react";
-import { NODE_LABELS, TYPE_COLORS } from "@/lib/graph-utils";
+import { matchesSearch, NODE_LABELS, TYPE_COLORS, TYPE_NAMES } from "@/lib/graph-utils";
 import type { GraphMode } from "./GraphCanvas";
 import type { GraphNode } from "@/lib/types";
 
@@ -24,7 +24,7 @@ interface Props {
 export default function GraphToolbar(p: Props) {
   const matches =
     p.search.trim().length > 0
-      ? p.candidates.filter((n) => n.id.toLowerCase().includes(p.search.trim().toLowerCase())).slice(0, 8)
+      ? p.candidates.filter((n) => matchesSearch(n, p.search)).slice(0, 8)
       : [];
 
   return (
@@ -32,14 +32,14 @@ export default function GraphToolbar(p: Props) {
       <div className="relative">
         <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-500" />
         <input
-          aria-label="Search nodes by ID"
+          aria-label="Search records by ID or name"
           value={p.search}
           onChange={(e) => p.onSearch(e.target.value)}
-          placeholder="Find an ID…"
+          placeholder="Find an ID or name…"
           className="w-40 rounded-md border border-slate-700 bg-slate-900 py-1 pl-7 pr-2 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
         />
         {matches.length > 0 && (
-          <ul className="absolute left-0 top-full z-30 mt-1 max-h-56 w-56 overflow-auto rounded-md border border-slate-700 bg-slate-900 shadow-lg">
+          <ul className="absolute left-0 top-full z-30 mt-1 max-h-56 w-72 overflow-auto rounded-md border border-slate-700 bg-slate-900 shadow-lg">
             {matches.map((n) => (
               <li key={n.id}>
                 <button
@@ -47,10 +47,10 @@ export default function GraphToolbar(p: Props) {
                     p.onSearchPick(n.id);
                     p.onSearch("");
                   }}
-                  className="flex w-full items-center justify-between px-2 py-1.5 text-left hover:bg-slate-800"
+                  className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left hover:bg-slate-800"
                 >
-                  <span className="font-mono text-slate-100">{n.id}</span>
-                  <span className="text-slate-500">{n.label}</span>
+                  <span className="truncate text-slate-100">{n.name ? `${n.name} (${n.id})` : n.id}</span>
+                  <span className="shrink-0 text-slate-400">{TYPE_NAMES[n.label]}</span>
                 </button>
               </li>
             ))}
@@ -71,7 +71,7 @@ export default function GraphToolbar(p: Props) {
               }`}
             >
               <span className="h-2 w-2 rounded-full" style={{ background: TYPE_COLORS[label] }} />
-              {label}
+              {TYPE_NAMES[label]}
             </button>
           );
         })}
@@ -79,14 +79,14 @@ export default function GraphToolbar(p: Props) {
 
       <div className="ml-auto flex items-center gap-2">
         <span className="tabular-nums text-slate-500">
-          {p.shown} / {p.total} nodes
+          {p.shown} of {p.total} records
         </span>
         {p.focusAvailable && (
           <button
             onClick={() => p.onFocus(!p.focusOn)}
             aria-pressed={p.focusOn}
             className={`rounded-md border px-2 py-1 ${
-              p.focusOn ? "border-rose-400/60 bg-rose-500/15 text-rose-200" : "border-slate-700 hover:bg-slate-800"
+              p.focusOn ? "border-white/60 bg-white/10 text-white" : "border-slate-700 hover:bg-slate-800"
             }`}
           >
             {p.focusOn ? "Show all" : "Focus on answer"}

@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements-dev.txt
-      - run: python -m unittest tests.test_guards tests.test_api_mocked -v
+      - run: python -m unittest tests.test_guards tests.test_answers tests.test_api_mocked -v
 
   frontend:
     name: Frontend (lint, types, tests, build)

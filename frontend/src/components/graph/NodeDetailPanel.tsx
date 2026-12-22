@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { api, describeError } from "@/lib/api";
-import { TYPE_COLORS, TYPE_MEANINGS } from "@/lib/graph-utils";
-import OrderJourney from "./OrderJourney";
+import { TYPE_COLORS, TYPE_MEANINGS, TYPE_NAMES } from "@/lib/graph-utils";
+import { columnTitle } from "@/lib/orders";
+import OrderJourney from "@/components/overview/OrderJourney";
 import type { NodeDetail, NodeLabel } from "@/lib/types";
 
 interface Props {
@@ -13,7 +14,7 @@ interface Props {
   onOpen: (id: string) => void;
 }
 
-const HIDDEN_PROPERTIES = new Set(["id"]);
+const HIDDEN_PROPERTIES = new Set(["id", "name"]);
 
 function formatValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
@@ -43,14 +44,15 @@ export default function NodeDetailPanel({ id, onClose, onOpen }: Props) {
     >
       <div className="flex items-start justify-between gap-2 border-b border-white/10 px-3 py-2">
         <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-slate-500">
+          <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-slate-400">
             <span
               className="h-2 w-2 rounded-full"
               style={{ background: detail ? TYPE_COLORS[detail.label as NodeLabel] ?? "#64748b" : "#64748b" }}
             />
-            {detail?.label ?? "Node"}
+            {detail ? TYPE_NAMES[detail.label as NodeLabel] ?? detail.label : "Record"}
           </p>
-          <p className="truncate font-mono text-sm text-slate-100">{id}</p>
+          {detail?.name && <p className="text-sm font-medium text-slate-100">{detail.name}</p>}
+          <p className={`truncate font-mono ${detail?.name ? "text-xs text-slate-400" : "text-sm text-slate-100"}`}>{id}</p>
           {detail && TYPE_MEANINGS[detail.label as NodeLabel] && (
             <p className="mt-0.5 text-[11px] text-slate-400">{TYPE_MEANINGS[detail.label as NodeLabel]}</p>
           )}
@@ -68,21 +70,20 @@ export default function NodeDetailPanel({ id, onClose, onOpen }: Props) {
         )}
         {error && <p className="py-2 text-amber-300">{error}</p>}
         {detail && detail.label === "SalesOrder" && (
-          <section className="mb-4 rounded-lg border border-white/10 bg-slate-900/60 p-2.5">
-            <h3 className="mb-1.5 font-semibold text-slate-100">What happened to this order</h3>
+          <section className="mb-4 rounded-lg bg-white p-3">
             <OrderJourney orderId={id} />
           </section>
         )}
         {detail && (
           <>
             <section className="mb-3">
-              <h3 className="mb-1 font-semibold text-slate-100">Graph analytics</h3>
+              <h3 className="mb-1 font-semibold text-slate-100">Place in the network</h3>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
-                <dt className="text-slate-500">Influence (PageRank)</dt>
+                <dt className="text-slate-400">Influence (PageRank)</dt>
                 <dd>{formatValue(detail.analytics.pagerank_score)}</dd>
-                <dt className="text-slate-500">Connections</dt>
+                <dt className="text-slate-400">Connections</dt>
                 <dd>{formatValue(detail.analytics.degree_centrality)}</dd>
-                <dt className="text-slate-500">Cluster</dt>
+                <dt className="text-slate-400">Cluster</dt>
                 <dd>{formatValue(detail.analytics.community_id)}</dd>
               </dl>
             </section>
@@ -91,11 +92,11 @@ export default function NodeDetailPanel({ id, onClose, onOpen }: Props) {
               <h3 className="mb-1 font-semibold text-slate-100">Details</h3>
               <dl className="space-y-1">
                 {Object.entries(detail.properties)
-                  .filter(([k]) => !HIDDEN_PROPERTIES.has(k))
+                  .filter(([k, v]) => !HIDDEN_PROPERTIES.has(k) && v !== null && v !== "")
                   .slice(0, 14)
                   .map(([k, v]) => (
                     <div key={k} className="flex justify-between gap-2">
-                      <dt className="truncate text-slate-500">{k}</dt>
+                      <dt className="truncate text-slate-400">{columnTitle(k)}</dt>
                       <dd className="truncate text-right text-slate-200">{formatValue(v)}</dd>
                     </div>
                   ))}
@@ -113,9 +114,11 @@ export default function NodeDetailPanel({ id, onClose, onOpen }: Props) {
                       onClick={() => onOpen(n.id)}
                       className="flex w-full items-center justify-between gap-2 rounded px-1.5 py-1 text-left hover:bg-slate-800"
                     >
-                      <span className="truncate font-mono text-slate-100">{n.id}</span>
-                      <span className="shrink-0 text-[10px] text-slate-500">
-                        {n.label} · {n.direction === "out" ? "→" : "←"} {n.relationship}
+                      <span className={`truncate text-slate-100 ${n.name ? "" : "font-mono"}`} title={n.id}>{n.name ?? n.id}</span>
+                      <span className="shrink-0 text-[10px] text-slate-400">
+                        {n.relationship === "CANCELS"
+                          ? n.direction === "in" ? "Cancelled by" : "Cancels"
+                          : TYPE_NAMES[n.label as NodeLabel] ?? n.label}
                       </span>
                     </button>
                   </li>

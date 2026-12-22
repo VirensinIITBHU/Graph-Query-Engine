@@ -6,11 +6,14 @@ export type NodeLabel =
   | "SalesOrder"
   | "Delivery"
   | "BillingDocument"
-  | "JournalEntry";
+  | "JournalEntry"
+  | "Plant";
 
 export interface GraphNode {
   id: string;
   label: NodeLabel;
+  name?: string | null;
+  status?: string | null; // orders: flow status; billing documents: valid, cancelled or cancellation
   pagerank_score: number | null;
   community_id: number | null;
   degree_centrality: number | null;
@@ -35,6 +38,7 @@ export interface NodeRef {
 export interface NodeDetail {
   id: string;
   label: string;
+  name: string | null;
   properties: Record<string, unknown>;
   analytics: {
     pagerank_score: number | null;
@@ -47,10 +51,26 @@ export interface NodeDetail {
     direction: "in" | "out";
     id: string;
     label: string;
+    name: string | null;
   }[];
 }
 
 export type ChatErrorCode = "rate_limit" | "internal" | "bad_request" | null;
+
+export interface AnswerChart {
+  x: string;
+  y: string;
+  points: { label: string; value: number }[];
+}
+
+export type Cell = string | number | boolean | null;
+
+export interface AnswerTable {
+  columns: string[];
+  rows: Cell[][];
+}
+
+export type AnswerStep = "understanding" | "writing" | "reading" | "answering";
 
 export interface ChatResponse {
   role: string;
@@ -62,6 +82,11 @@ export interface ChatResponse {
   row_count: number | null;
   truncated: boolean;
   error_code: ChatErrorCode;
+  // Missing on answers saved in the browser by an older version.
+  source?: "verified" | "ai_written" | null;
+  checked?: boolean;
+  chart?: AnswerChart | null;
+  table?: AnswerTable | null;
 }
 
 export interface ChatMessage {
@@ -79,12 +104,50 @@ export interface ChatSession {
   updatedAt: number;
 }
 
+export type FlowStatus = "no_delivery" | "not_invoiced" | "invoice_cancelled" | "invoiced";
+
+export type EventKind =
+  | "ordered"
+  | "delivery_created"
+  | "goods_issued"
+  | "invoiced"
+  | "posted"
+  | "invoice_cancelled";
+
+export interface JourneyEvent {
+  kind: EventKind;
+  date: string | null; // YYYY-MM-DD
+  id: string;
+  amount: number | null;
+}
+
 export interface OrderJourney {
   order: string;
-  amount: string | null;
-  created: string | null;
-  steps: { name: "Customer" | "Order" | "Delivery" | "Billing" | "Accounting"; ids: string[] }[];
-  products: string[];
-  complete: boolean;
-  stopped_at: string | null;
+  amount: number;
+  customer: { id: string; name: string };
+  products: { id: string; name: string; quantity: number }[];
+  flow_status: FlowStatus;
+  events: JourneyEvent[];
+}
+
+export type StageKey = "ordered" | "delivery" | "invoice" | "valid";
+
+export interface Tally {
+  orders: number;
+  amount: number;
+}
+
+export interface Overview {
+  stages: Record<StageKey, Tally>;
+  statuses: Record<FlowStatus, Tally>;
+  goods_issued: number;
+  currency: string;
+}
+
+export interface OrderSummary {
+  id: string;
+  customer: string;
+  amount: number;
+  status: FlowStatus;
+  date: string;
 }

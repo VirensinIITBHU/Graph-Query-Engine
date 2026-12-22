@@ -50,7 +50,7 @@ export default function GraphPanel() {
     });
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-slate-800 bg-[#020617] shadow-xl">
+    <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-[#020617]">
       {graph && (
         <GraphToolbar
           mode={mode}
@@ -101,7 +101,7 @@ export default function GraphPanel() {
         )}
         {visible && visible.nodes.length === 0 && (
           <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">
-            No nodes match the current filters.
+            No records match the current filters.
           </div>
         )}
         {focusing && (

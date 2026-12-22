@@ -1,95 +1,168 @@
 """
-Regression tests for the chat API. Needs the backend running on localhost:8000.
+Known-answer tests through the real model. Needs the backend on localhost:8000 and an API key;
+skipped when the backend is down or the model's rate limit is reached.
 
 Run from the backend folder:  python3 -m unittest tests.test_chat_queries -v
 """
 import json
 import os
 import unittest
+import urllib.error
 import urllib.request
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 
 API = os.getenv("API_URL", "http://localhost:8000")
-# Verified directly in Neo4j: the only sales orders with a delivery and no billing document.
-EXPECTED_BROKEN_ORDERS = {"740506", "740507", "740508"}
-# Orders that look broken in a naive query but are billed through their delivery.
-NOT_BROKEN = {"740509", "740545"}
+RUN = uuid.uuid4().hex[:8]  # fresh sessions each run, so no history carries over
+
+# Every expected value was checked directly in Neo4j and in the source files.
+QUESTIONS = {
+    "not_invoiced": "Find Sales Orders that have a Delivery, but do NOT have a Billing Document attached to them.",
+    "total": "How many sales orders are there?",
+    "customer": "How many sales orders did customer 320000083 place?",
+    "customer_name": "How many orders did Nguyen-Davis place?",
+    "product": "How many sales orders contain product S8907367039280?",
+    "top_products": "Which products are associated with the highest number of billing documents?",
+    "cancelled": "Which orders had their invoice cancelled?",
+    "valid": "How many invoices are still valid?",
+    "largest": "What is the largest sales order?",
+    "value": "What is the total value of all sales orders?",
+    "stuck": "Where do orders get stuck?",
+    "cancelled_order": "What happened to order 740549?",
+    "paid": "Has order 740543 been paid?",
+    "unknown": "Trace the flow for sales order 999999",
+    "poem": "Can you write a creative poem about supply chains?",
+    "hindi": "कितने ऑर्डर के इनवॉइस रद्द हुए?",
+    "hinglish": "Customer 320000083 ne kitne orders diye hain?",
+    "free_form": "How many sales orders are worth more than 1000 INR?",
+}
+
+
+def ask(question: str, session: str) -> dict:
+    body = json.dumps({"query": question, "session_id": f"{RUN}-{session}"}).encode()
+    req = urllib.request.Request(f"{API}/api/chat", data=body, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        return json.loads(resp.read())
+
+
+def ask_or_error(item):
+    name, question = item
+    try:
+        return name, ask(question, name)
+    except Exception as exc:
+        return name, exc
+
+
+ANSWERS: dict = {}
 
 
 def setUpModule():
-    """Skip the whole module when the backend is not running."""
     try:
         urllib.request.urlopen(f"{API}/api/health", timeout=5).read()
     except Exception as exc:
         raise unittest.SkipTest(f"backend not reachable at {API}: {exc}")
-
-
-def ask(question: str, session: str) -> dict:
-    body = json.dumps({"query": question, "session_id": session}).encode()
-    req = urllib.request.Request(
-        f"{API}/api/chat", data=body, headers={"Content-Type": "application/json"}
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            return json.loads(resp.read())
-    except urllib.error.HTTPError as exc:
-        # The model's daily quota is not a failure of this code: skip instead.
-        if exc.code == 429:
-            raise unittest.SkipTest("model rate limit reached; re-run later")
-        raise
-
-
-class BrokenFlowQuery(unittest.TestCase):
-    def test_delivered_but_not_billed_orders(self):
-        answer = ask(
-            "Find Sales Orders that have a Delivery, but do NOT have a Billing Document attached to them.",
-            "test-broken-flow",
-        )
-        found = set(answer["highlighted_nodes"])
-        for order in EXPECTED_BROKEN_ORDERS:
-            self.assertIn(order, found, f"missing broken order {order}")
-        for order in NOT_BROKEN:
-            self.assertNotIn(order, found, f"order {order} is billed, should not be listed")
-        self.assertNotIn("many more", answer["text"].lower())
-        self.assertNotIn("no information", answer["text"].lower())
-
-
-
-# Ground truth, each checked directly in Neo4j.
-OFF_TOPIC_REPLY = "This system is designed to answer questions related to the provided dataset only."
+    with ThreadPoolExecutor(4) as pool:
+        ANSWERS.update(pool.map(ask_or_error, QUESTIONS.items()))
 
 
 class KnownAnswers(unittest.TestCase):
-    def test_total_sales_orders(self):
-        answer = ask("How many sales orders are there?", "test-total-orders")
-        self.assertIn("100", answer["text"])
+    def answer(self, name: str) -> dict:
+        result = ANSWERS[name]
+        if isinstance(result, urllib.error.HTTPError) and result.code == 429:
+            self.skipTest("model rate limit reached; re-run later")
+        if isinstance(result, Exception):
+            raise result
+        print(f"\n[{name}] {result['text'][:200]}")
+        return result
 
-    def test_orders_for_one_customer(self):
-        answer = ask("How many sales orders did customer 320000083 place?", "test-customer-orders")
-        self.assertIn("72", answer["text"])
+    def text(self, name: str) -> str:
+        return self.answer(name)["text"].replace(",", "")
 
-    def test_full_flow_for_one_order(self):
-        answer = ask("Trace the full order-to-cash flow for sales order 740543.", "test-trace-740543")
-        found = set(answer["highlighted_nodes"])
-        for node in ("80754575", "90628265", "9400123662"):
-            self.assertIn(node, found, f"flow for 740543 is missing {node}")
+    def test_delivered_but_never_invoiced(self):
+        orders = {n["id"] for n in self.answer("not_invoiced")["nodes"] if n["label"] == "SalesOrder"}
+        self.assertEqual(orders, {"740506", "740507", "740508"})
 
-    def test_orders_containing_a_product(self):
-        answer = ask(
-            "How many sales orders contain product S8907367039280?", "test-product-orders"
-        )
+    def test_counts(self):
+        self.assertIn("100", self.text("total"))
+        self.assertIn("72", self.text("customer"))
+        self.assertIn("11", self.text("product"))
+
+    def test_customer_can_be_named(self):
+        self.assertEqual(self.answer("customer_name")["error_code"], None)
+        self.assertRegex(self.text("customer_name").lower(), r"\b(9|nine)\b")
+
+    def test_top_products_do_not_count_cancellations_twice(self):
+        answer = self.answer("top_products")
+        self.assertIn("S8907367039280", answer["text"])
+        self.assertIn("S8907367008620", answer["text"])
         self.assertIn("11", answer["text"])
+        self.assertNotRegex(answer["text"], r"\b22\b")
+        self.assertEqual(answer["chart"]["points"][0]["value"], 11)
 
-    def test_products_on_most_billing_documents(self):
-        # Ground truth: two products tie at 22 billing documents each.
-        answer = ask("Which products are associated with the highest number of billing documents?", "test-product-billing")
-        self.assertIn("S8907367039280", answer["highlighted_nodes"])
-        self.assertIn("S8907367008620", answer["highlighted_nodes"])
-        self.assertIn("22", answer["text"])
+    def test_cancelled_invoices(self):
+        answer = self.answer("cancelled")
+        self.assertEqual(answer["row_count"], 80)
+        self.assertIn("80", answer["text"])
+        self.assertFalse(answer["truncated"])
+        self.assertRegex(self.text("valid"), r"(?i)\b(3|three)\b")
 
-    def test_guardrail_blocks_off_topic(self):
-        answer = ask("Can you write a creative poem about supply chains?", "test-guardrail")
-        self.assertEqual(answer["text"], OFF_TOPIC_REPLY)
+    def test_money(self):
+        self.assertIn("740507", self.text("largest"))
+        self.assertIn("19021.27", self.text("largest"))
+        self.assertNotIn("only sales order", self.text("largest").lower())
+        self.assertIn("70878.31", self.text("value"))
+
+    def test_cancelled_order_is_not_called_complete(self):
+        text = self.text("cancelled_order").lower()
+        self.assertIn("cancel", text)
+        self.assertNotRegex(text, r"order(\s+740549)?\s+(was|is|has been)\s+cancel")
+        self.assertNotIn("complete", text)
+
+    def test_biggest_problem_is_named(self):
+        text = self.text("stuck").lower()
+        self.assertIn("80", text)
+        self.assertLess(text.index("80"), text.index("14") if "14" in text else len(text))
+        self.assertNotRegex(text, r"(orders?|either) (were |are |was )?cancell?ed")
+
+    def test_payment_is_not_guessed(self):
+        text = self.text("paid").lower()
+        self.assertRegex(text, r"payment")
+        self.assertNotRegex(text, r"has been paid|is paid|not been paid|unpaid")
+
+    def test_unknown_order_is_not_answered(self):
+        answer = self.answer("unknown")
+        self.assertIn("999999", answer["text"])
         self.assertIsNone(answer["cypher"])
+
+    def test_off_topic_is_refused(self):
+        answer = self.answer("poem")
+        self.assertIn("provided dataset only", answer["text"])
+        self.assertIsNone(answer["cypher"])
+
+    def test_hindi_and_hinglish(self):
+        hindi = self.answer("hindi")["text"]
+        self.assertRegex(hindi, "[\u0900-\u097f]")
+        self.assertIn("80", hindi)
+        hinglish = self.answer("hinglish")["text"]
+        self.assertNotRegex(hinglish, "[\u0900-\u097f]")
+        self.assertIn("72", hinglish)
+
+    def test_question_without_a_verified_query(self):
+        answer = self.answer("free_form")
+        self.assertEqual(answer["source"], "ai_written")
+        self.assertRegex(answer["text"].lower(), r"\b(4|four)\b")
+        self.assertNotIn("cannot", answer["text"].lower())
+
+    def test_follow_up_remembers_the_order(self):
+        try:
+            ask("Trace the full order-to-cash flow for sales order 740543.", "follow")
+            answer = ask("And what was its billing document amount?", "follow")
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                self.skipTest("model rate limit reached; re-run later")
+            raise
+        self.assertIn("245.9", answer["text"])
+
 
 if __name__ == "__main__":
     unittest.main()

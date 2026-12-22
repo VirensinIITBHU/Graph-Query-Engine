@@ -10,7 +10,7 @@ export default function Header() {
     <header className="mb-3 flex items-center justify-between">
       <div>
         <h1 className="text-xl font-bold text-slate-800">Supply Chain Context Graph</h1>
-        <p className="text-xs text-slate-500">Ask questions about orders, deliveries, billing and payments in plain English.</p>
+        <p className="text-xs text-slate-500">See where orders stop, and ask about them in English, Hindi or Hinglish.</p>
       </div>
       <button
         onClick={() => setGuideOpen(true)}

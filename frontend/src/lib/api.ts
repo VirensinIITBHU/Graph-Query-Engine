@@ -1,4 +1,13 @@
-import type { ChatResponse, GraphData, NodeDetail, OrderJourney } from "./types";
+import { readEvents } from "./sse";
+import type {
+  AnswerStep,
+  ChatResponse,
+  GraphData,
+  NodeDetail,
+  OrderJourney,
+  OrderSummary,
+  Overview,
+} from "./types";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -36,12 +45,59 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+interface ChatBody {
+  query: string;
+  session_id: string;
+  context?: string | null;
+}
+
+/** Asks a question and reports each step while the answer is prepared. */
+async function chatStream(body: ChatBody, onStep: (step: AnswerStep) => void): Promise<ChatResponse> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/chat/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("Cannot reach the backend. Is it running?", 0);
+  }
+  // An older backend, or a proxy that cannot stream: ask the plain endpoint instead.
+  if (!res.ok || !res.body) return api.chat(body);
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const { events, rest } = readEvents(buffer + value);
+      buffer = rest;
+      for (const { name, data } of events) {
+        if (name === "step") onStep((data as { step: AnswerStep }).step);
+        if (name === "answer") return data as ChatResponse;
+        if (name === "error") {
+          const { detail, status } = data as { detail: string; status: number };
+          throw new ApiError(detail, status);
+        }
+      }
+    }
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+  }
+  throw new ApiError("The connection was lost before the answer arrived. Please ask again.", -1);
+}
+
 export const api = {
   health: () => request<{ status: string }>("/api/health"),
   graph: () => request<GraphData>("/api/graph"),
   node: (id: string) => request<NodeDetail>(`/api/node/${encodeURIComponent(id)}`),
   journey: (orderId: string) => request<OrderJourney>(`/api/order/${encodeURIComponent(orderId)}/journey`),
-  chat: (body: { query: string; session_id: string; context?: string | null }) =>
+  overview: () => request<Overview>("/api/overview"),
+  orders: () => request<OrderSummary[]>("/api/orders"),
+  chatStream,
+  chat: (body: ChatBody) =>
     request<ChatResponse>("/api/chat", { method: "POST", body: JSON.stringify(body) }),
 };
 

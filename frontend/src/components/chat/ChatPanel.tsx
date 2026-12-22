@@ -10,7 +10,8 @@ import {
   parseStoredSessions,
   sortSessions,
 } from "@/lib/chat-sessions";
-import type { ChatMessage, ChatSession } from "@/lib/types";
+import type { AnswerStep, ChatMessage, ChatSession } from "@/lib/types";
+import LiveSteps from "./LiveSteps";
 import MessageBubble from "./MessageBubble";
 import SuggestedQuestions from "./SuggestedQuestions";
 
@@ -43,8 +44,10 @@ export default function ChatPanel() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [input, setInput] = useState("");
-  const [pending, setPending] = useState(false);
+  const [steps, setSteps] = useState<AnswerStep[]>([]); // empty when no question is running
+  const pending = steps.length > 0;
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN">("en-IN");
   const [listening, setListening] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -62,7 +65,11 @@ export default function ChatPanel() {
 
   useEffect(() => {
     if (loaded) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions.slice(0, MAX_STORED_SESSIONS)));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions.slice(0, MAX_STORED_SESSIONS)));
+      } catch {
+        // Storage is full or blocked: the chat still works, it just is not saved.
+      }
     }
   }, [sessions, loaded]);
 
@@ -70,7 +77,7 @@ export default function ChatPanel() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [active?.messages.length, pending]);
+  }, [active?.messages.length, steps.length]);
 
   const newChat = () => {
     const fresh = newSession();
@@ -99,16 +106,19 @@ export default function ChatPanel() {
 
     setSessions((prev) => appendMessage(prev, sid, { id: uid(), role: "user", text: question }));
     setInput("");
-    setPending(true);
+    setSteps(["understanding"]);
 
     try {
-      const answer = await api.chat({
-        query: question,
-        session_id: sid,
-        context: selectedId
-          ? `The user is currently analyzing the node with ID: ${selectedId}. Keep this in mind.`
-          : null,
-      });
+      const answer = await api.chatStream(
+        {
+          query: question,
+          session_id: sid,
+          context: selectedId
+            ? `The user has record ${selectedId} open. Use it only if the question refers to "this" record without naming one.`
+            : null,
+        },
+        (step) => setSteps((prev) => (prev[prev.length - 1] === step ? prev : [...prev, step])),
+      );
       const message: ChatMessage = { id: uid(), role: "agent", text: answer.text, answer };
       setSessions((prev) => appendMessage(prev, sid, message));
       if (answer.nodes.length > 0) highlight(answer.nodes.map((n) => n.id));
@@ -117,7 +127,7 @@ export default function ChatPanel() {
       const message: ChatMessage = { id: uid(), role: "agent", text: describeError(err), failed: true };
       setSessions((prev) => appendMessage(prev, sid, message));
     } finally {
-      setPending(false);
+      setSteps([]);
     }
   };
 
@@ -129,7 +139,7 @@ export default function ChatPanel() {
     const Ctor = speechConstructor();
     if (!Ctor) return;
     const rec = new Ctor();
-    rec.lang = "en-US";
+    rec.lang = voiceLang;
     rec.interimResults = false;
     rec.onresult = (e) => {
       const transcript = e.results[0]?.[0]?.transcript ?? "";
@@ -198,22 +208,13 @@ export default function ChatPanel() {
         {messages.map((m) => (
           <MessageBubble key={m.id} message={m} />
         ))}
-        {pending && (
-          <div className="flex justify-start" aria-live="polite">
-            <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-slate-100 px-3 py-2.5">
-              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.3s]" />
-              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:-0.15s]" />
-              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400" />
-              <span className="ml-2 text-xs text-slate-500">Querying the graph…</span>
-            </div>
-          </div>
-        )}
+        {pending && <LiveSteps steps={steps} />}
         <div ref={endRef} />
       </div>
 
       {selectedId && (
         <p className="border-t border-slate-100 bg-sky-50 px-3 py-1.5 text-xs text-sky-800">
-          Questions will mention node <span className="font-mono">{selectedId}</span>.
+          You can ask about “this” record: <span className="font-mono">{selectedId}</span>
         </p>
       )}
 
@@ -234,10 +235,22 @@ export default function ChatPanel() {
             {listening ? <MicOff size={16} /> : <Mic size={16} />}
           </button>
         )}
+        {voiceSupported && (
+          <button
+            type="button"
+            disabled={listening}
+            onClick={() => setVoiceLang((l) => (l === "en-IN" ? "hi-IN" : "en-IN"))}
+            aria-label={`Voice language: ${voiceLang === "en-IN" ? "English" : "Hindi"}. Click to change.`}
+            title="Voice input language"
+            className="w-9 rounded-md border border-slate-300 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+          >
+            {voiceLang === "en-IN" ? "EN" : "हिं"}
+          </button>
+        )}
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about orders, deliveries, billing…"
+          placeholder="Ask in English, Hindi or Hinglish…"
           aria-label="Ask a question"
           maxLength={1000}
           className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"

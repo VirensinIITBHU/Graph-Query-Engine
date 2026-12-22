@@ -38,28 +38,29 @@ export default function GuideModal({ open, onClose }: Props) {
           <section>
             <h3 className="mb-1 font-semibold text-slate-900">What this is</h3>
             <p>
-              It answers questions about a sales dataset: customers, sales orders, deliveries, billing documents,
-              journal entries and products. The data is stored as a graph, so a question like “was this order
-              billed?” becomes a walk along the links. Type a question in plain English; the app writes a
-              read-only database query, runs it, and explains the result.
+              It shows what happened to 100 sales orders, and answers questions about them. The Overview tab shows how
+              many orders reached each step and where the others stopped. The chat answers questions in English, Hindi
+              or Hinglish. The Network tab is optional: it draws the same records as connected dots.
             </p>
           </section>
 
           <section>
-            <h3 className="mb-1 font-semibold text-slate-900">The order-to-cash chain</h3>
-            <p className="mb-2">Each order moves through the same steps. Sales order 740543 is a real example:</p>
+            <h3 className="mb-1 font-semibold text-slate-900">The life of an order</h3>
+            <p className="mb-2">Order 740543 is one of only 3 orders whose invoice is still valid:</p>
             <ol className="ml-5 list-decimal space-y-1">
-              <li>Customer <code>320000082</code> places sales order <code>740543</code>.</li>
-              <li>The goods ship as delivery <code>80754575</code>.</li>
-              <li>The delivery is invoiced as billing document <code>90628265</code> (net amount 245.9).</li>
-              <li>The invoice is posted to accounting as journal entry <code>9400123662</code>.</li>
+              <li>2 April 2025: Nguyen-Davis places order <code>740543</code> for ₹245.9.</li>
+              <li>7 April: delivery <code>80754575</code> is created. The goods leave the warehouse on 29 April.</li>
+              <li>9 May: invoice <code>90628265</code> is created and entered in the accounts.</li>
             </ol>
-            <p className="mt-2">A broken flow is any step that never happened, e.g. delivered but never billed.</p>
+            <p className="mt-2">
+              Most orders end differently: 80 were invoiced and then had that invoice cancelled in July. Click any order
+              in the Overview and press Replay to watch its story.
+            </p>
           </section>
 
           <section>
             <h3 className="mb-1 font-semibold text-slate-900">Questions to try</h3>
-            <p className="mb-2">These were checked against the data. Your answers should match:</p>
+            <p className="mb-2">These were checked against the data. The wording may vary; the facts should match:</p>
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-300">
@@ -69,12 +70,15 @@ export default function GuideModal({ open, onClose }: Props) {
               </thead>
               <tbody className="align-top">
                 {[
-                  ["How many sales orders are there?", "100"],
+                  ["Where do orders get stuck?", "80 had their invoice cancelled, 14 have no delivery, 3 were never invoiced; 3 are fine"],
                   ["How many sales orders did customer 320000083 place?", "72"],
-                  ["Find sales orders that have a delivery but no billing document.", "3 orders: 740506, 740507, 740508"],
-                  ["Which products are on the most billing documents?", "S8907367039280 and S8907367008620, 22 each (a tie)"],
-                  ["Trace the full order-to-cash flow for sales order 740543.", "Delivery 80754575, billing 90628265, journal 9400123662"],
-                  ["And what was its billing document amount?", "245.9 (a follow-up: it remembers the last order)"],
+                  ["Find orders that have a delivery but were never invoiced.", "740506, 740507 and 740508"],
+                  ["What is the total value of all sales orders?", "₹70,878.31"],
+                  ["Which products are on the most invoices?", "S8907367039280 and S8907367008620, 11 each (a tie; all 22 invoices were cancelled)"],
+                  ["Trace order 740543 from start to finish.", "Delivery 80754575, invoice 90628265 (still valid), accounting entry 9400123662"],
+                  ["And what was its invoice amount?", "245.9 (a follow-up: it remembers the order)"],
+                  ["कितने ऑर्डर के इनवॉइस रद्द हुए?", "80, answered in Hindi"],
+                  ["Trace order 999999", "Told that it is not in the data"],
                   ["Write a poem about supply chains.", "Refused: only dataset questions are answered"],
                 ].map(([q, a]) => (
                   <tr key={q} className="border-b border-slate-100">
@@ -87,32 +91,33 @@ export default function GuideModal({ open, onClose }: Props) {
           </section>
 
           <section>
-            <h3 className="mb-1 font-semibold text-slate-900">Reading the graph</h3>
+            <h3 className="mb-1 font-semibold text-slate-900">Can I trust an answer?</h3>
             <ul className="ml-5 list-disc space-y-1">
-              <li>Colour shows the type of record (see the legend, bottom left).</li>
-              <li>Red nodes are the ones the last answer used. Click “Show in graph” under an answer to highlight them again.</li>
-              <li>Click any node to open its details: its properties and everything it is connected to.</li>
-              <li>Bigger circles are more influential in the network (PageRank). Degree shows how connected a node is.</li>
-              <li>Use the search box to find an ID, and the type buttons to hide record types.</li>
+              <li><strong>Verified query</strong>: the answer used a query that was written and tested by hand.</li>
+              <li><strong>AI-written query</strong>: the AI wrote a new query for your question. Look at it more carefully.</li>
+              <li>IDs and numbers in the answer are checked against the rows the query returned. This catches invented figures, not every wrong sentence.</li>
+              <li>Charts and “See all rows” come straight from the database, never from the AI’s text.</li>
+              <li>“How I got this” shows the exact query.</li>
             </ul>
           </section>
 
           <section>
-            <h3 className="mb-1 font-semibold text-slate-900">“How I got this”</h3>
-            <p>
-              Under each answer, the query used is shown, with the number of rows it returned. The answer is written
-              from those rows only. A “partial result” label means the query reached its row limit, so the list may
-              be incomplete.
-            </p>
+            <h3 className="mb-1 font-semibold text-slate-900">Reading the network</h3>
+            <ul className="ml-5 list-disc space-y-1">
+              <li>Each dot is a record and each line is a link. Colour shows the type; see the legend.</li>
+              <li>White dots were used in the last answer. “Show all” brings back the full network.</li>
+              <li>Click a dot for its details, or find a record by ID or name in the search box.</li>
+              <li>Bigger circles are more influential in the network.</li>
+            </ul>
           </section>
 
           <section>
             <h3 className="mb-1 font-semibold text-slate-900">Limits</h3>
             <ul className="ml-5 list-disc space-y-1">
-              <li>The language model can misread a question. Check the query under “How I got this”.</li>
-              <li>Every question is answered from the stored data only; the app does not know about anything else.</li>
-              <li>The whole dataset is one connected network, so “disconnected islands” finds none.</li>
-              <li>Follow-up memory lasts for the current browser session and the backend’s running time.</li>
+              <li>The data shows invoices and cancellations, but no customer payments and no stock levels.</li>
+              <li>The AI can misread a question. If an answer looks odd, check the query.</li>
+              <li>Follow-up memory is lost when the backend restarts.</li>
+              <li>Voice input needs a browser that supports it. Use the EN / हिं button to choose the language.</li>
             </ul>
           </section>
         </div>

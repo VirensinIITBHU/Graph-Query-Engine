@@ -1,17 +1,19 @@
 # Supply Chain Context Graph
 
-Ask questions about a sales dataset in plain English. The data (customers, sales orders, deliveries, billing documents, journal entries and products) is stored as a **Neo4j graph**. An LLM writes a read-only database query for each question, the app runs it, and the answer comes only from the rows that query returned. The matching records light up in an interactive graph.
+See what happened to every order in a sales dataset, and ask about it in English, Hindi or Hinglish. The data is stored as a **Neo4j graph**. For each question an LLM picks a tested query, or writes a new read-only one, and the answer is checked against the rows that query returned.
 
-![An answer with the matching orders highlighted in the graph](docs/images/broken-orders-answer.jpg)
+![The overview: of 100 orders, 86 have a delivery, 83 were invoiced and 3 invoices are still valid](docs/images/overview.jpg)
 
 ## What it does
 
-- **Answers from the data, not from memory.** Every answer shows the query it used, the number of rows, and a "partial result" warning when the query hit its row limit.
-- **Highlights exactly what it used.** Nodes are lit only when the database returned them, and "Show in graph" brings the highlight back.
-- **Explores the network.** Click any node for its properties, analytics (PageRank, connections, cluster) and neighbours. Search by ID, filter by record type, switch between 2D and 3D.
-- **Follows up.** "And what was its billing amount?" resolves "its" to the order from the previous question.
-- **Refuses off-topic questions.** A guard checks each question before any query runs.
-- **Safe by construction.** Queries run as a read-only database account, and the server rejects anything that is not a plain read.
+- **Shows the story first.** Of 100 orders, 86 got a delivery, 83 were invoiced, and only 3 invoices are still valid. Click any step to see its orders, then replay an order's history by date.
+- **Answers from the data.** Common questions use hand-written, tested queries. For anything else the model writes a query, and the answer says so.
+- **Checks itself.** Every ID and number in an answer must appear in the rows; otherwise it is rewritten, or the rows are shown instead. Unknown IDs are reported, not guessed.
+- **Shows its work.** Live progress while you wait, then the query, the full rows and, where it fits, a chart drawn from those rows.
+- **Speaks your language.** English, Hindi and Hinglish, with voice input where the browser supports it.
+- **Explores the network.** An optional 2D/3D view of all 554 records, focused on the ones behind the last answer.
+
+![An answer's records in the network view](docs/images/network.jpg)
 
 ## Quick start
 
@@ -22,7 +24,7 @@ cp .env.example .env          # then put your OpenRouter key in LLM_API_KEY
 make up                       # builds and starts everything; loads the graph on first run
 ```
 
-Open **http://localhost:3000**. The first start takes a few minutes while images build and the graph loads (549 nodes, 884 relationships). Later starts are quick.
+Open **http://localhost:3000**. The first start takes a few minutes while images build and the graph loads (554 records, 1,050 links). Later starts are quick. After an update that changes the data model, `make up` rebuilds the graph by itself.
 
 Useful commands:
 
@@ -46,7 +48,7 @@ The app works with any OpenAI-compatible endpoint. Set `LLM_BASE_URL`, `LLM_API_
 | `openai/gpt-oss-120b` | $0.09 / $0.36 | Larger model, same family |
 | Groq `openai/gpt-oss-120b` | free tier | Daily request limit (100/day); the app shows a clear message when it is reached |
 
-A typical question takes two or three model calls, so a few cents buys a lot of questions.
+A typical question takes two model calls, so a few cents buys a lot of questions.
 
 ## Questions to try
 
@@ -54,20 +56,23 @@ These were checked against the data. The test suite (`tests/test_chat_queries.py
 
 | Question | Expected |
 |---|---|
-| How many sales orders are there? | 100 |
+| Where do orders get stuck? | 80 had their invoice cancelled, 14 have no delivery, 3 were never invoiced; 3 are fine |
 | How many sales orders did customer 320000083 place? | 72 |
-| Find sales orders that have a delivery but no billing document. | 740506, 740507, 740508 |
-| Which products are associated with the highest number of billing documents? | S8907367039280 and S8907367008620, 22 each (a tie) |
-| Trace the full order-to-cash flow for sales order 740543. | Delivery 80754575, billing 90628265, journal 9400123662 |
-| (follow-up) And what was its billing document amount? | 245.9 |
-| Can you write a creative poem about supply chains? | Refused |
+| Find orders that have a delivery but were never invoiced. | 740506, 740507 and 740508 |
+| What is the total value of all sales orders? | ₹70,878.31 |
+| Which products are on the most invoices? | S8907367039280 and S8907367008620, 11 each (a tie; all 22 invoices were cancelled) |
+| Trace order 740543 from start to finish. | Delivery 80754575, invoice 90628265 (still valid), accounting entry 9400123662 |
+| And what was its invoice amount? | 245.9 (a follow-up: it remembers the order) |
+| कितने ऑर्डर के इनवॉइस रद्द हुए? | 80, answered in Hindi |
+| Trace order 999999 | Told that it is not in the data |
+| Write a poem about supply chains. | Refused: only dataset questions are answered |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    UI["Next.js UI<br/>graph + chat"] -- "/api/chat, /api/graph, /api/node/:id" --> API["FastAPI"]
-    API --> AG["LangGraph agent<br/>guard → write Cypher → run → summarise"]
+    UI["Next.js UI<br/>graph + chat"] -- "/api/chat/stream, /api/overview, /api/order, /api/graph" --> API["FastAPI"]
+    API --> AG["LangGraph agent<br/>route → (write Cypher) → run → answer → check"]
     AG -- "LLM calls" --> LLM["OpenRouter / Groq<br/>(any OpenAI-compatible model)"]
     AG -- "READ-only session" --> DB[("Neo4j 5<br/>+ GDS, APOC")]
     API -- "READ-only account" --> DB
@@ -81,15 +86,15 @@ Details, design decisions and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.m
 ```
 backend/
   app/
-    api/          chat, graph and node endpoints
-    agents/       LangGraph agent (workflow), pure guards (read-only check, limits, grounding)
+    api/          chat (plain and streaming), overview, orders, graph
+    agents/       LangGraph agent, verified queries, query guards, answer check and charts
     services/     graph builder and GDS analytics used by the seed job
     db.py         shared Neo4j drivers (admin for seeding, read-only for the app)
   cli/            bootstrap (account + seed) and seed_db
   tests/          offline unit and mocked API tests, data checks, live question tests
 frontend/
   src/app/        page and layout
-  src/components/ graph panel, chat panel, node details, guide
+  src/components/ overview, order replay, chat, network, guide
   src/lib/        API client, types, reducers and pure helpers (with unit tests)
 sap-o2c-data/     the sample dataset (JSONL)
 docker-compose.yml, Makefile, .github/workflows/ci.yml
@@ -104,7 +109,8 @@ docker-compose.yml, Makefile, .github/workflows/ci.yml
 
 ## Limitations
 
-- The sample is one connected network, so "disconnected islands" finds none.
+- The data has no customer payments and no stock levels. The payments table only repeats the accounting entries, and all of its clearings come from cancellations.
+- The answer check covers IDs and numbers. It cannot catch every wrong sentence, so the query and rows are always one click away.
 - The language model can misread a question. Check the query under "How I got this".
 - Chat history lives in the backend's memory: it is lost when the backend restarts.
 - No login. This is a demo for one user, not a multi-user service.

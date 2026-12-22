@@ -7,18 +7,24 @@ export const NODE_LABELS: NodeLabel[] = [
   "Delivery",
   "BillingDocument",
   "JournalEntry",
+  "Plant",
 ];
 
+// Order and values come from a palette checked for colour blindness; validate again before changing them.
 export const TYPE_COLORS: Record<NodeLabel, string> = {
-  Customer: "#14b8a6",
-  Product: "#ec4899",
-  SalesOrder: "#3b82f6",
-  Delivery: "#10b981",
-  BillingDocument: "#f59e0b",
-  JournalEntry: "#8b5cf6",
+  Customer: "#338ced",
+  Product: "#e76624",
+  SalesOrder: "#00a888",
+  Delivery: "#d28e05",
+  BillingDocument: "#e24d8b",
+  JournalEntry: "#0aac23",
+  Plant: "#9887ef",
 };
 
-export const HIGHLIGHT_COLOR = "#ef4444";
+/** Cancelled invoices, and the documents that cancelled them, are dimmed: they no longer count. */
+export const CANCELLED_COLOR = "#7a2f4f";
+
+export const HIGHLIGHT_COLOR = "#ffffff";
 export const SELECTED_COLOR = "#ffffff";
 export const DEFAULT_COLOR = "#64748b";
 
@@ -30,12 +36,13 @@ export function nodeColor(
 ): string {
   if (node.id === selectedId) return SELECTED_COLOR;
   if (highlighted.has(node.id)) return HIGHLIGHT_COLOR;
+  if (node.status === "cancelled" || node.status === "cancellation") return CANCELLED_COLOR;
   return TYPE_COLORS[node.label] ?? DEFAULT_COLOR;
 }
 
 /** Size from PageRank, capped so the most influential nodes stay readable. Radius grows with the square root. */
 export function nodeSize(node: GraphNode): number {
-  return Math.min(1 + 20 * (node.pagerank_score ?? 0), 25);
+  return Math.min(1 + 0.5 * (node.pagerank_score ?? 0), 6);
 }
 
 /** Force-graph replaces link endpoints with node objects after layout; this gets the ID either way. */
@@ -47,12 +54,20 @@ export function isHighlightedLink(link: GraphLink, highlighted: ReadonlySet<stri
   return highlighted.has(endpointId(link.source)) && highlighted.has(endpointId(link.target));
 }
 
-/** Keep nodes whose type is enabled and whose ID matches the search text; keep links between kept nodes. */
-export function filterGraph(data: GraphData, enabledLabels: ReadonlySet<string>, search: string): GraphData {
+export function matchesSearch(node: GraphNode, search: string): boolean {
   const query = search.trim().toLowerCase();
-  const nodes = data.nodes.filter(
-    (n) => enabledLabels.has(n.label) && (query === "" || n.id.toLowerCase().includes(query)),
-  );
+  return node.id.toLowerCase().includes(query) || (node.name ?? "").toLowerCase().includes(query);
+}
+
+/** Text drawn under a node: its name when it has one, otherwise what it is and its ID. */
+export function nodeTitle(node: GraphNode, max = 28): string {
+  const text = node.name || `${node.status === "cancellation" ? "Cancellation" : TYPE_NAMES[node.label]} ${node.id}`;
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
+/** Keep nodes whose type is enabled and whose ID or name matches the search text; keep links between kept nodes. */
+export function filterGraph(data: GraphData, enabledLabels: ReadonlySet<string>, search: string): GraphData {
+  const nodes = data.nodes.filter((n) => enabledLabels.has(n.label) && matchesSearch(n, search));
   const kept = new Set(nodes.map((n) => n.id));
   const links = data.links.filter(
     (l) => kept.has(endpointId(l.source)) && kept.has(endpointId(l.target)),
@@ -99,12 +114,24 @@ export function focusSubgraph(data: GraphData, focus: ReadonlySet<string>): Grap
   return { nodes, links };
 }
 
+/** Everyday names for the record types. */
+export const TYPE_NAMES: Record<NodeLabel, string> = {
+  Customer: "Customer",
+  Product: "Product",
+  SalesOrder: "Order",
+  Delivery: "Delivery",
+  BillingDocument: "Invoice",
+  JournalEntry: "Accounting entry",
+  Plant: "Plant",
+};
+
 /** Plain-English meaning of each record type, shown in the legend and the details card. */
 export const TYPE_MEANINGS: Record<NodeLabel, string> = {
-  Customer: "Customer who placed the order",
-  Product: "Product on an order or invoice",
-  SalesOrder: "Order placed by a customer",
-  Delivery: "Shipment that sends the goods",
-  BillingDocument: "Invoice for a delivery",
-  JournalEntry: "Accounting entry for an invoice",
+  Customer: "Who placed the order",
+  Product: "What was ordered",
+  SalesOrder: "What a customer asked for",
+  Delivery: "Paperwork to send the goods",
+  BillingDocument: "Invoice, or the document cancelling one",
+  JournalEntry: "The invoice in the accounts",
+  Plant: "Warehouse the goods ship from",
 };
