@@ -1,4 +1,4 @@
-import { NODE_LABELS, SELECTED_COLOR, HIGHLIGHT_COLOR, TYPE_COLORS } from "@/lib/graph-utils";
+import { NODE_LABELS, SELECTED_COLOR, HIGHLIGHT_COLOR, TYPE_COLORS, TYPE_MEANINGS } from "@/lib/graph-utils";
 
 export default function Legend() {
   return (
@@ -6,9 +6,10 @@ export default function Legend() {
       <p className="mb-1.5 font-semibold text-slate-100">Legend</p>
       <ul className="space-y-1">
         {NODE_LABELS.map((label) => (
-          <li key={label} className="flex items-center gap-2">
+          <li key={label} className="flex items-center gap-2" title={TYPE_MEANINGS[label]}>
             <span className="h-2.5 w-2.5 rounded-full" style={{ background: TYPE_COLORS[label] }} />
-            {label}
+            <span className="text-slate-100">{label}</span>
+            <span className="text-slate-500">— {TYPE_MEANINGS[label].toLowerCase()}</span>
           </li>
         ))}
         <li className="flex items-center gap-2">

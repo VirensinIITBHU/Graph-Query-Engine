@@ -78,3 +78,13 @@ export interface ChatSession {
   messages: ChatMessage[];
   updatedAt: number;
 }
+
+export interface OrderJourney {
+  order: string;
+  amount: string | null;
+  created: string | null;
+  steps: { name: "Customer" | "Order" | "Delivery" | "Billing" | "Accounting"; ids: string[] }[];
+  products: string[];
+  complete: boolean;
+  stopped_at: string | null;
+}

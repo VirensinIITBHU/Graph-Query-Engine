@@ -1,4 +1,4 @@
-import type { ChatResponse, GraphData, NodeDetail } from "./types";
+import type { ChatResponse, GraphData, NodeDetail, OrderJourney } from "./types";
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -40,6 +40,7 @@ export const api = {
   health: () => request<{ status: string }>("/api/health"),
   graph: () => request<GraphData>("/api/graph"),
   node: (id: string) => request<NodeDetail>(`/api/node/${encodeURIComponent(id)}`),
+  journey: (orderId: string) => request<OrderJourney>(`/api/order/${encodeURIComponent(orderId)}/journey`),
   chat: (body: { query: string; session_id: string; context?: string | null }) =>
     request<ChatResponse>("/api/chat", { method: "POST", body: JSON.stringify(body) }),
 };

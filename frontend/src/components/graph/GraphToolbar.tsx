@@ -16,6 +16,9 @@ interface Props {
   candidates: GraphNode[];
   shown: number;
   total: number;
+  focusOn: boolean;
+  focusAvailable: boolean;
+  onFocus: (on: boolean) => void;
 }
 
 export default function GraphToolbar(p: Props) {
@@ -78,6 +81,17 @@ export default function GraphToolbar(p: Props) {
         <span className="tabular-nums text-slate-500">
           {p.shown} / {p.total} nodes
         </span>
+        {p.focusAvailable && (
+          <button
+            onClick={() => p.onFocus(!p.focusOn)}
+            aria-pressed={p.focusOn}
+            className={`rounded-md border px-2 py-1 ${
+              p.focusOn ? "border-rose-400/60 bg-rose-500/15 text-rose-200" : "border-slate-700 hover:bg-slate-800"
+            }`}
+          >
+            {p.focusOn ? "Show all" : "Focus on answer"}
+          </button>
+        )}
         <div className="flex overflow-hidden rounded-md border border-slate-700" role="group" aria-label="View mode">
           <button
             aria-pressed={p.mode === "2d"}

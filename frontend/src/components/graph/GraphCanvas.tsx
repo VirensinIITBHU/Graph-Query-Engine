@@ -65,6 +65,20 @@ export default function GraphCanvas({ data, highlighted, selectedId, mode, onSel
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [highlightKey, mode]);
 
+  // In 2D, write the record ID under the records the answer used or the user selected.
+  const drawLabel = (node: ForceNode, ctx: CanvasRenderingContext2D, scale: number) => {
+    const n = asNode(node);
+    if (!(highlighted.has(n.id) || n.id === selectedId)) return;
+    const radius = Math.sqrt(nodeSize(n)) * 4;
+    const x = node.x ?? 0;
+    const y = node.y ?? 0;
+    ctx.font = `${12 / scale}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillText(n.id, x, y + radius + 2 / scale);
+  };
+
   const common = {
     graphData: data,
     backgroundColor: "#020617",
@@ -83,7 +97,12 @@ export default function GraphCanvas({ data, highlighted, selectedId, mode, onSel
   return (
     <div className="absolute inset-0">
       {mode === "2d" ? (
-        <ForceGraph2D ref={fgRef} {...common} />
+        <ForceGraph2D
+          ref={fgRef}
+          {...common}
+          nodeCanvasObject={drawLabel}
+          nodeCanvasObjectMode={() => "after"}
+        />
       ) : (
         <ForceGraph3D ref={fgRef} {...common} />
       )}

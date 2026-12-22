@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Loader2, RotateCw } from "lucide-react";
 import { api, describeError } from "@/lib/api";
 import { useAppState } from "@/lib/app-context";
-import { filterGraph, NODE_LABELS } from "@/lib/graph-utils";
+import { filterGraph, focusSubgraph, NODE_LABELS } from "@/lib/graph-utils";
 import type { GraphData } from "@/lib/types";
 import GraphCanvas, { type GraphMode } from "./GraphCanvas";
 import GraphToolbar from "./GraphToolbar";
@@ -19,6 +19,7 @@ export default function GraphPanel() {
   const [mode, setMode] = useState<GraphMode>("2d");
   const [enabled, setEnabled] = useState<Set<string>>(() => new Set(NODE_LABELS));
   const [search, setSearch] = useState("");
+  const [focusOnAnswer, setFocusOnAnswer] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -31,11 +32,14 @@ export default function GraphPanel() {
     };
   }, [attempt]);
 
-  const visible = useMemo(
-    () => (graph ? filterGraph(graph, enabled, search) : null),
-    [graph, enabled, search],
-  );
   const highlighted = useMemo(() => new Set(highlightedIds), [highlightedIds]);
+  const focusing = focusOnAnswer && highlighted.size > 0;
+
+  const visible = useMemo(() => {
+    if (!graph) return null;
+    const filtered = filterGraph(graph, enabled, search);
+    return focusing ? focusSubgraph(filtered, highlighted) : filtered;
+  }, [graph, enabled, search, focusing, highlighted]);
 
   const toggleLabel = (label: string) =>
     setEnabled((prev) => {
@@ -57,6 +61,9 @@ export default function GraphPanel() {
           onSearch={setSearch}
           shown={visible?.nodes.length ?? 0}
           total={graph.nodes.length}
+          focusOn={focusing}
+          focusAvailable={highlighted.size > 0}
+          onFocus={setFocusOnAnswer}
           onSearchPick={(id) => selectNode(id)}
           candidates={graph.nodes}
         />
@@ -96,6 +103,11 @@ export default function GraphPanel() {
           <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">
             No nodes match the current filters.
           </div>
+        )}
+        {focusing && (
+          <p className="pointer-events-none absolute left-3 top-3 rounded bg-slate-950/80 px-2 py-1 text-[11px] text-slate-300">
+            Showing the answer’s records and what they link to. Use “Show all” in the toolbar to see the full network.
+          </p>
         )}
 
         <Legend />

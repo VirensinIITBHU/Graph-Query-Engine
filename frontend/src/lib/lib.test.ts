@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { appReducer, initialAppState } from "./app-state";
 import { appendMessage, newSession, parseStoredSessions, titleFrom } from "./chat-sessions";
-import { filterGraph, frameOf, isHighlightedLink, nodeColor, nodeSize, endpointId, TYPE_COLORS } from "./graph-utils";
+import { filterGraph, focusSubgraph, frameOf, isHighlightedLink, nodeColor, nodeSize, endpointId, TYPE_COLORS } from "./graph-utils";
 import type { GraphData, GraphNode } from "./types";
 
 const node = (id: string, label: GraphNode["label"], pagerank: number | null = 0.1): GraphNode => ({
@@ -79,7 +79,7 @@ describe("graph helpers", () => {
   it("reads link endpoints whether they are ids or objects", () => {
     expect(endpointId("5")).toBe("5");
     expect(endpointId({ id: 5 })).toBe("5");
-    expect(isHighlightedLink({ source: { id: "1" }, target: "2", type: "t" }, new Set(["1", "2"]))).toBe(true);
+    expect(isHighlightedLink({ source: { id: "1" } as unknown as string, target: "2", type: "t" }, new Set(["1", "2"]))).toBe(true);
   });
 
   it("filters by type and search, and drops links to removed nodes", () => {
@@ -94,5 +94,26 @@ describe("graph helpers", () => {
     expect(f.cx).toBe(5);
     expect(f.spread).toBe(5);
     expect(frameOf([])).toEqual({ cx: 0, cy: 0, cz: 0, spread: 0 });
+  });
+});
+
+describe("focus subgraph", () => {
+  const g: GraphData = {
+    nodes: [node("o", "SalesOrder"), node("d", "Delivery"), node("b", "BillingDocument"), node("x", "Product")],
+    links: [
+      { source: "d", target: "o", type: "FULFILLS" },
+      { source: "b", target: "d", type: "BILLED_FOR" },
+      { source: "x", target: "x2", type: "CONTAINS" },
+    ],
+  };
+
+  it("keeps the focused records and their direct neighbours only", () => {
+    const out = focusSubgraph(g, new Set(["o"]));
+    expect(out.nodes.map((n) => n.id).sort()).toEqual(["d", "o"]);
+    expect(out.links).toHaveLength(1);
+  });
+
+  it("returns everything when nothing is focused", () => {
+    expect(focusSubgraph(g, new Set())).toBe(g);
   });
 });

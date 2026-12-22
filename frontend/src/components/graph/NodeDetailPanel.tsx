@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { api, describeError } from "@/lib/api";
-import { TYPE_COLORS } from "@/lib/graph-utils";
+import { TYPE_COLORS, TYPE_MEANINGS } from "@/lib/graph-utils";
+import OrderJourney from "./OrderJourney";
 import type { NodeDetail, NodeLabel } from "@/lib/types";
 
 interface Props {
@@ -50,6 +51,9 @@ export default function NodeDetailPanel({ id, onClose, onOpen }: Props) {
             {detail?.label ?? "Node"}
           </p>
           <p className="truncate font-mono text-sm text-slate-100">{id}</p>
+          {detail && TYPE_MEANINGS[detail.label as NodeLabel] && (
+            <p className="mt-0.5 text-[11px] text-slate-400">{TYPE_MEANINGS[detail.label as NodeLabel]}</p>
+          )}
         </div>
         <button onClick={onClose} aria-label="Close node details" className="rounded p-1 hover:bg-slate-800">
           <X size={14} />
@@ -63,6 +67,12 @@ export default function NodeDetailPanel({ id, onClose, onOpen }: Props) {
           </p>
         )}
         {error && <p className="py-2 text-amber-300">{error}</p>}
+        {detail && detail.label === "SalesOrder" && (
+          <section className="mb-4 rounded-lg border border-white/10 bg-slate-900/60 p-2.5">
+            <h3 className="mb-1.5 font-semibold text-slate-100">What happened to this order</h3>
+            <OrderJourney orderId={id} />
+          </section>
+        )}
         {detail && (
           <>
             <section className="mb-3">

@@ -80,3 +80,31 @@ export function frameOf(
   }
   return { cx, cy, cz, spread };
 }
+
+/**
+ * The records in `focus` plus everything directly linked to them, with the links between those.
+ * This is what "focus on answer" shows: the answer's records in context, without the rest of the network.
+ */
+export function focusSubgraph(data: GraphData, focus: ReadonlySet<string>): GraphData {
+  if (focus.size === 0) return data;
+  const keep = new Set(focus);
+  for (const l of data.links) {
+    const a = endpointId(l.source);
+    const b = endpointId(l.target);
+    if (focus.has(a)) keep.add(b);
+    if (focus.has(b)) keep.add(a);
+  }
+  const nodes = data.nodes.filter((n) => keep.has(n.id));
+  const links = data.links.filter((l) => keep.has(endpointId(l.source)) && keep.has(endpointId(l.target)));
+  return { nodes, links };
+}
+
+/** Plain-English meaning of each record type, shown in the legend and the details card. */
+export const TYPE_MEANINGS: Record<NodeLabel, string> = {
+  Customer: "Customer who placed the order",
+  Product: "Product on an order or invoice",
+  SalesOrder: "Order placed by a customer",
+  Delivery: "Shipment that sends the goods",
+  BillingDocument: "Invoice for a delivery",
+  JournalEntry: "Accounting entry for an invoice",
+};

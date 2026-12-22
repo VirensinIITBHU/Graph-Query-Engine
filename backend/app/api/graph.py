@@ -80,3 +80,49 @@ def get_node(node_id: str):
         },
         "neighbours": neighbours,
     }
+
+
+STEPS = ["Customer", "Order", "Delivery", "Billing", "Accounting"]
+
+
+@router.get("/order/{order_id}/journey")
+def get_order_journey(order_id: str):
+    """The steps of one sales order, in order: who ordered, what was ordered, shipped, billed and booked."""
+    with read_session() as session:
+        row = session.run(
+            """
+            MATCH (so:SalesOrder {id: $id})
+            OPTIONAL MATCH (c:Customer)-[:PLACED]->(so)
+            OPTIONAL MATCH (so)-[:CONTAINS]->(p:Product)
+            OPTIONAL MATCH (d:Delivery)-[:FULFILLS]->(so)
+            OPTIONAL MATCH (b:BillingDocument)-[:BILLED_FOR]->(d)
+            OPTIONAL MATCH (b)-[:POSTED_TO]->(j:JournalEntry)
+            RETURN so.id AS order, so.totalNetAmount AS amount, so.creationDate AS created,
+                   collect(DISTINCT c.id) AS customers,
+                   collect(DISTINCT p.id) AS products,
+                   collect(DISTINCT d.id) AS deliveries,
+                   collect(DISTINCT b.id) AS billings,
+                   collect(DISTINCT j.id) AS journals
+            """,
+            id=order_id,
+        ).single()
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"No sales order with id {order_id}.")
+
+    steps = {
+        "Customer": row["customers"],
+        "Order": [row["order"]],
+        "Delivery": row["deliveries"],
+        "Billing": row["billings"],
+        "Accounting": row["journals"],
+    }
+    missing = [name for name in STEPS if not steps[name]]
+    return {
+        "order": row["order"],
+        "amount": row["amount"],
+        "created": row["created"],
+        "steps": [{"name": name, "ids": steps[name]} for name in STEPS],
+        "products": row["products"],
+        "complete": not missing,
+        "stopped_at": missing[0] if missing else None,
+    }
