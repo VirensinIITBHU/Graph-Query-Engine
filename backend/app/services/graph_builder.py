@@ -1,15 +1,12 @@
-import os
-from neo4j import GraphDatabase
+from app.db import get_admin_driver
+
 
 class GraphBuilder:
     def __init__(self):
-        self.driver = GraphDatabase.driver(
-            os.getenv("NEO4J_URI", "bolt://localhost:7687"),
-            auth=(os.getenv("NEO4J_USER", "neo4j"), os.getenv("NEO4J_PASSWORD", "password"))
-        )
+        self.driver = get_admin_driver()
 
     def close(self):
-        self.driver.close()
+        """The shared driver stays open for the life of the process; nothing to release here."""
 
     def setup_constraints(self):
         queries = [

@@ -4,16 +4,15 @@ import os
 from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, StateGraph
-from neo4j import GraphDatabase
+from app.db import read_session
 
 from app.agents.guards import (
     DEFAULT_LIMIT,
-    OUT_OF_DOMAIN,
     check_read_only,
     clean_cypher,
     effective_limit,
     ensure_limit,
-    ids_in_rows,
+    nodes_in_rows,
 )
 from app.agents.state import GraphQAState
 
@@ -28,24 +27,21 @@ llm = ChatOpenAI(
     base_url=os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
 )
 
-driver = GraphDatabase.driver(
-    os.getenv("NEO4J_URI"),
-    auth=(os.getenv("NEO4J_READONLY_USER"), os.getenv("NEO4J_READONLY_PASSWORD")),
-)
-
-_known_ids: set[str] | None = None
+_known_nodes: dict[str, str] | None = None
 
 
-def known_node_ids() -> set[str]:
-    """All node IDs in the graph, loaded once. Used to ground highlights in real data."""
-    global _known_ids
-    if _known_ids is None:
-        with driver.session(default_access_mode="READ") as session:
-            _known_ids = {
-                record["id"]
-                for record in session.run("MATCH (n) WHERE n.id IS NOT NULL RETURN n.id AS id")
+def known_nodes() -> dict[str, str]:
+    """Map of every node ID in the graph to its label, loaded once. Grounds highlights in real data."""
+    global _known_nodes
+    if _known_nodes is None:
+        with read_session() as session:
+            _known_nodes = {
+                record["id"]: record["label"]
+                for record in session.run(
+                    "MATCH (n) WHERE n.id IS NOT NULL RETURN n.id AS id, labels(n)[0] AS label"
+                )
             }
-    return _known_ids
+    return _known_nodes
 
 
 def fill(template: str, **values: str) -> str:
@@ -171,13 +167,13 @@ def execute_and_review_node(state: GraphQAState):
 
     problem = check_read_only(cypher)
     if problem:
-        return {"generated_cypher": cypher, "error_message": problem, "db_results": [], "highlighted_ids": []}
+        return {"generated_cypher": cypher, "error_message": problem, "db_results": [], "highlighted_nodes": []}
 
     try:
-        with driver.session(default_access_mode="READ") as session:
+        with read_session() as session:
             rows = [record.data() for record in session.run(cypher)]
     except Exception as exc:  # syntax errors are fed back to the generator for a retry
-        return {"generated_cypher": cypher, "error_message": str(exc), "db_results": [], "highlighted_ids": []}
+        return {"generated_cypher": cypher, "error_message": str(exc), "db_results": [], "highlighted_nodes": []}
 
     limit = effective_limit(cypher)
     return {
@@ -186,7 +182,7 @@ def execute_and_review_node(state: GraphQAState):
         "db_results": rows,
         "row_count": len(rows),
         "truncated": len(rows) >= limit,
-        "highlighted_ids": ids_in_rows(rows, known_node_ids()),
+        "highlighted_nodes": nodes_in_rows(rows, known_nodes()),
     }
 
 
@@ -254,7 +250,7 @@ def initial_state(question: str, history: str) -> dict:
         "db_results": [],
         "row_count": 0,
         "truncated": False,
-        "highlighted_ids": [],
+        "highlighted_nodes": [],
         "error_message": "",
         "retry_count": 0,
         "final_answer": "",

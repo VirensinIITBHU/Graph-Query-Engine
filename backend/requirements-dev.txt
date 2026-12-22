@@ -1,0 +1,3 @@
+-r requirements.txt
+# Test client for FastAPI (used by tests/test_api_mocked.py)
+httpx==0.27.2

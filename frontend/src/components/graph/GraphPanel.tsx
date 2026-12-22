@@ -1,0 +1,108 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Loader2, RotateCw } from "lucide-react";
+import { api, describeError } from "@/lib/api";
+import { useAppState } from "@/lib/app-context";
+import { filterGraph, NODE_LABELS } from "@/lib/graph-utils";
+import type { GraphData } from "@/lib/types";
+import GraphCanvas, { type GraphMode } from "./GraphCanvas";
+import GraphToolbar from "./GraphToolbar";
+import Legend from "./Legend";
+import NodeDetailPanel from "./NodeDetailPanel";
+
+export default function GraphPanel() {
+  const { highlightedIds, selectedId, selectNode } = useAppState();
+  const [graph, setGraph] = useState<GraphData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [mode, setMode] = useState<GraphMode>("2d");
+  const [enabled, setEnabled] = useState<Set<string>>(() => new Set(NODE_LABELS));
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .graph()
+      .then((data) => !cancelled && setGraph(data))
+      .catch((err) => !cancelled && setError(describeError(err)));
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+
+  const visible = useMemo(
+    () => (graph ? filterGraph(graph, enabled, search) : null),
+    [graph, enabled, search],
+  );
+  const highlighted = useMemo(() => new Set(highlightedIds), [highlightedIds]);
+
+  const toggleLabel = (label: string) =>
+    setEnabled((prev) => {
+      const next = new Set(prev);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      return next;
+    });
+
+  return (
+    <div className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-slate-800 bg-[#020617] shadow-xl">
+      {graph && (
+        <GraphToolbar
+          mode={mode}
+          onMode={setMode}
+          enabled={enabled}
+          onToggleLabel={toggleLabel}
+          search={search}
+          onSearch={setSearch}
+          shown={visible?.nodes.length ?? 0}
+          total={graph.nodes.length}
+          onSearchPick={(id) => selectNode(id)}
+          candidates={graph.nodes}
+        />
+      )}
+
+      <div className="relative min-h-0 flex-1">
+        {!graph && !error && (
+          <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-slate-400">
+            <Loader2 className="animate-spin" size={18} /> Loading the graph…
+          </div>
+        )}
+        {error && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
+            <AlertTriangle className="text-amber-400" size={28} />
+            <p className="max-w-sm text-sm text-slate-300">{error}</p>
+            <button
+              onClick={() => {
+                setError(null);
+                setAttempt((n) => n + 1);
+              }}
+              className="flex items-center gap-2 rounded-md bg-slate-800 px-3 py-1.5 text-sm text-slate-100 hover:bg-slate-700"
+            >
+              <RotateCw size={14} /> Try again
+            </button>
+          </div>
+        )}
+        {visible && visible.nodes.length > 0 && (
+          <GraphCanvas
+            data={visible}
+            highlighted={highlighted}
+            selectedId={selectedId}
+            mode={mode}
+            onSelect={selectNode}
+          />
+        )}
+        {visible && visible.nodes.length === 0 && (
+          <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-400">
+            No nodes match the current filters.
+          </div>
+        )}
+
+        <Legend />
+        {selectedId && (
+          <NodeDetailPanel key={selectedId} id={selectedId} onClose={() => selectNode(null)} onOpen={selectNode} />
+        )}
+      </div>
+    </div>
+  );
+}

@@ -76,3 +76,8 @@ def ids_in_rows(rows: Iterable[Any], known_ids: set[str]) -> list[str]:
     for row in rows:
         walk(row)
     return found
+
+
+def nodes_in_rows(rows: Iterable[Any], id_to_label: dict[str, str]) -> list[dict[str, str]]:
+    """Like ids_in_rows, but each node comes back with its label, for the graph UI."""
+    return [{"id": node_id, "label": id_to_label[node_id]} for node_id in ids_in_rows(rows, set(id_to_label))]

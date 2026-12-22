@@ -1,0 +1,26 @@
+import { NODE_LABELS, SELECTED_COLOR, HIGHLIGHT_COLOR, TYPE_COLORS } from "@/lib/graph-utils";
+
+export default function Legend() {
+  return (
+    <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-white/10 bg-slate-950/80 p-3 text-[11px] text-slate-300 backdrop-blur">
+      <p className="mb-1.5 font-semibold text-slate-100">Legend</p>
+      <ul className="space-y-1">
+        {NODE_LABELS.map((label) => (
+          <li key={label} className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: TYPE_COLORS[label] }} />
+            {label}
+          </li>
+        ))}
+        <li className="flex items-center gap-2">
+          <span className="h-2.5 w-2.5 rounded-full" style={{ background: HIGHLIGHT_COLOR }} />
+          Matches the last answer
+        </li>
+        <li className="flex items-center gap-2">
+          <span className="h-2.5 w-2.5 rounded-full border border-slate-400" style={{ background: SELECTED_COLOR }} />
+          Selected node
+        </li>
+      </ul>
+      <p className="mt-2 text-slate-500">Bigger circle = more influential (PageRank).</p>
+    </div>
+  );
+}

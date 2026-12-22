@@ -15,13 +15,27 @@ EXPECTED_BROKEN_ORDERS = {"740506", "740507", "740508"}
 NOT_BROKEN = {"740509", "740545"}
 
 
+def setUpModule():
+    """Skip the whole module when the backend is not running."""
+    try:
+        urllib.request.urlopen(f"{API}/api/health", timeout=5).read()
+    except Exception as exc:
+        raise unittest.SkipTest(f"backend not reachable at {API}: {exc}")
+
+
 def ask(question: str, session: str) -> dict:
     body = json.dumps({"query": question, "session_id": session}).encode()
     req = urllib.request.Request(
         f"{API}/api/chat", data=body, headers={"Content-Type": "application/json"}
     )
-    with urllib.request.urlopen(req, timeout=180) as resp:
-        return json.loads(resp.read())
+    try:
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            return json.loads(resp.read())
+    except urllib.error.HTTPError as exc:
+        # The model's daily quota is not a failure of this code: skip instead.
+        if exc.code == 429:
+            raise unittest.SkipTest("model rate limit reached; re-run later")
+        raise
 
 
 class BrokenFlowQuery(unittest.TestCase):

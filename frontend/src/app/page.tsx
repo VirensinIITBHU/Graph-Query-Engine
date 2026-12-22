@@ -1,35 +1,24 @@
-"use client";
+import ChatPanel from "@/components/chat/ChatPanel";
+import GraphPanel from "@/components/graph/GraphPanel";
+import Header from "@/components/Header";
+import StatusBanner from "@/components/StatusBanner";
+import { AppStateProvider } from "@/lib/app-context";
 
-import { useState } from "react";
-import GraphView from "@/components/GraphView";
-import ChatInterface from "@/components/Chat";
-
-export default function Dashboard() {
-  const [activeNodeId, setActiveNodeId] = useState<string | null>(null);
-
+export default function Page() {
   return (
-    <main className="h-screen w-screen bg-slate-100 p-4 flex flex-col">
-      <header className="mb-4">
-        <h1 className="text-2xl font-bold text-slate-800">
-          Supply Chain Context Graph
-        </h1>
-      </header>
-
-      <div className="flex-1 flex gap-4 min-h-0">
-        <section className="flex-[7] min-w-0">
-          <GraphView
-            activeNodeId={activeNodeId}
-            onNodeClick={setActiveNodeId}
-          />
-        </section>
-
-        <section className="flex-[3] min-w-[350px]">
-          <ChatInterface
-            activeNodeId={activeNodeId}
-            onClearSelection={() => setActiveNodeId(null)}
-          />
-        </section>
-      </div>
-    </main>
+    <AppStateProvider>
+      <main className="flex h-screen w-screen flex-col bg-slate-100 p-4">
+        <Header />
+        <StatusBanner />
+        <div className="flex min-h-0 flex-1 gap-4">
+          <section className="min-w-0 flex-[7]">
+            <GraphPanel />
+          </section>
+          <section className="flex min-w-[360px] flex-[3] min-h-0">
+            <ChatPanel />
+          </section>
+        </div>
+      </main>
+    </AppStateProvider>
   );
 }

@@ -1,22 +1,16 @@
-# Web Framework & Server
+# Web framework and server
 fastapi==0.110.0
 uvicorn==0.29.0
 python-dotenv==1.0.1
+pydantic==2.6.4
 
-# Graph Database
+# Graph database driver
 neo4j==5.18.0
 
-# AI & Orchestration (LangChain & LangGraph)
-langchain==0.1.13
-langchain-openai==0.1.1
+# LLM orchestration (pinned to the versions this code was written against)
 langchain-core==0.1.33
-langchain-community==0.0.29
+langchain-openai==0.1.1
 langgraph==0.0.30
-langsmith==0.1.31
 
-# Vector DB & Semantic Caching
-redis==5.0.3
-
-# Data Validation & CLI
-pydantic==2.6.4
+# CLI output for the seeding script
 rich==13.7.1

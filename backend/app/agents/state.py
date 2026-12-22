@@ -12,7 +12,7 @@ class GraphQAState(TypedDict):
     db_results: List[Dict[str, Any]]
     row_count: int
     truncated: bool                   # True when the result hit its LIMIT, so it is only partial
-    highlighted_ids: List[str]        # node IDs that actually appear in db_results
+    highlighted_nodes: List[Dict[str, str]]  # {id, label} for nodes that actually appear in db_results
     error_message: str
     retry_count: int
     final_answer: str
