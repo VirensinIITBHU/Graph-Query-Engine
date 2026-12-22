@@ -43,7 +43,7 @@ class GraphAnalyticsEngine:
         CALL gds.graph.project(
             'o2c_graph',
             ['Customer', 'Product', 'SalesOrder', 'Delivery', 'BillingDocument', 'JournalEntry'],
-            ['PLACED', 'CONTAINS', 'FULFILLS', 'BILLED_FOR', 'POSTED_TO']
+            ['PLACED', 'CONTAINS', 'FULFILLS', 'BILLED_FOR', 'BILLS_PRODUCT', 'POSTED_TO']
         )
         YIELD graphName, nodeCount, relationshipCount;
         """

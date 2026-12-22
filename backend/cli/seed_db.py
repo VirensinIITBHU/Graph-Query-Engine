@@ -94,6 +94,12 @@ def main():
                 builder.link_billing_to_reference([r for r in batch if "referenceSdDocument" in r and r["referenceSdDocument"]])
         progress.update(task_bil_itm, advance=1)
 
+        task_bil_prod = progress.add_task("[magenta]Linking Billing to Products...", total=1)
+        for f in (DATA_DIR / "billing_document_items").glob("*.jsonl"):
+            for batch in load_jsonl_batch(f):
+                builder.link_billing_to_product([r for r in batch if r.get("material") and r.get("billingDocument")])
+        progress.update(task_bil_prod, advance=1)
+
         task_bil_hdr = progress.add_task("[magenta]Linking Billing to Finance...", total=1)
         for f in (DATA_DIR / "billing_document_headers").glob("*.jsonl"):
             for batch in load_jsonl_batch(f):
@@ -101,7 +107,14 @@ def main():
         progress.update(task_bil_hdr, advance=1)
 
     builder.close()
-    print("\n[green]Database Seeding Complete! The O2C flow is now a connected graph.[/green]")
+    print("\n--- STAGE 3: Graph analytics (GDS) ---")
+    from app.services.gds_analytics import GraphAnalyticsEngine
+    analytics = GraphAnalyticsEngine()
+    try:
+        analytics.run_all_analytics()
+    finally:
+        analytics.close()
+    print("\nDatabase Seeding Complete! The O2C flow is now a connected graph with analytics.")
 
 if __name__ == "__main__":
     main()

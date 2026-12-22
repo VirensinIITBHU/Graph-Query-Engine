@@ -81,6 +81,17 @@ class GraphBuilder:
         with self.driver.session() as session:
             session.run(query, batch=batch)
 
+    def link_billing_to_product(self, batch: list):
+        """Uses billing_document_items: billingDocument -> material (the product billed)"""
+        query = """
+        UNWIND $batch AS row
+        MATCH (b:BillingDocument {id: row.billingDocument})
+        MATCH (p:Product {id: row.material})
+        MERGE (b)-[:BILLS_PRODUCT]->(p)
+        """
+        with self.driver.session() as session:
+            session.run(query, batch=batch)
+
     def link_billing_to_accounting(self, batch: list):
         """Uses billing_document_headers: billingDocument -> accountingDocument"""
         query = """

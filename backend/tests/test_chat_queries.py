@@ -65,6 +65,13 @@ class KnownAnswers(unittest.TestCase):
         )
         self.assertIn("11", answer["text"])
 
+    def test_products_on_most_billing_documents(self):
+        # Ground truth: two products tie at 22 billing documents each.
+        answer = ask("Which products are associated with the highest number of billing documents?", "test-product-billing")
+        self.assertIn("S8907367039280", answer["highlighted_nodes"])
+        self.assertIn("S8907367008620", answer["highlighted_nodes"])
+        self.assertIn("22", answer["text"])
+
     def test_guardrail_blocks_off_topic(self):
         answer = ask("Can you write a creative poem about supply chains?", "test-guardrail")
         self.assertEqual(answer["text"], OFF_TOPIC_REPLY)
