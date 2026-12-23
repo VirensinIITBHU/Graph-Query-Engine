@@ -44,7 +44,7 @@ These were checked against the data. The wording may vary; the facts should matc
 ## Reading the network
 
 - Each dot is a record and each line is a link. Colour shows the type; see the legend.
-- White dots were used in the last answer. **Show all** brings back the full network.
+- A white outline means used in the last answer; yellow is the record you clicked. Click a dot or its name for details; zoom in to see more names. **Show all** brings back the full network.
 - Click a dot for its details, or find a record by ID or name in the search box.
 - Bigger circles are more influential in the network.
 

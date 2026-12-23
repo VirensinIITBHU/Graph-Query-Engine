@@ -105,7 +105,7 @@ export default function GuideModal({ open, onClose }: Props) {
             <h3 className="mb-1 font-semibold text-slate-900">Reading the network</h3>
             <ul className="ml-5 list-disc space-y-1">
               <li>Each dot is a record and each line is a link. Colour shows the type; see the legend.</li>
-              <li>White dots were used in the last answer. “Show all” brings back the full network.</li>
+              <li>A white outline means used in the last answer; yellow is the record you clicked. Click a dot or its name for details; zoom in to see more names. “Show all” brings back the full network.</li>
               <li>Click a dot for its details, or find a record by ID or name in the search box.</li>
               <li>Bigger circles are more influential in the network.</li>
             </ul>

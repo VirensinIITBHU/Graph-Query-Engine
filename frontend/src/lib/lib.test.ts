@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { appReducer, initialAppState } from "./app-state";
 import { appendMessage, newSession, parseStoredSessions, titleFrom } from "./chat-sessions";
-import { filterGraph, focusSubgraph, frameOf, isHighlightedLink, nodeColor, nodeSize, endpointId, HIGHLIGHT_COLOR, TYPE_COLORS } from "./graph-utils";
+import { filterGraph, focusSubgraph, frameOf, isDrag, isHighlightedLink, nodeAt, nodeColor, nodeSize, overlapsAny, endpointId, TYPE_COLORS } from "./graph-utils";
 import { daysBetween, formatCell, columnTitle, nextStep, ordersIn, STAGES } from "./orders";
 import { readEvents } from "./sse";
 import type { GraphData, GraphNode } from "./types";
@@ -106,6 +106,31 @@ describe("chat sessions", () => {
 });
 
 describe("graph helpers", () => {
+  it("finds the node a click is meant for", () => {
+    const at = (x: number, y: number) => nodeAt(placed, { x, y }, 1, (n) => n.id !== "3")?.id ?? null;
+    const placed = [
+      { ...node("1", "SalesOrder", 0), x: 0, y: 0 },
+      { ...node("2", "Delivery", 0), x: 200, y: 0 },
+      { ...node("3", "Product", 0), x: 400, y: 0 },
+    ];
+    expect(at(1, 1)).toBe("1");
+    expect(at(212, 0)).toBe("2"); // just beside the circle
+    expect(at(220, 12)).toBe("2"); // on its name
+    expect(at(420, 12)).toBeNull(); // no name is drawn there
+    expect(at(100, 0)).toBeNull();
+  });
+
+  it("spots names that would cover each other", () => {
+    const box = (left: number, top: number) => ({ left, top, right: left + 50, bottom: top + 12 });
+    expect(overlapsAny(box(0, 0), [box(40, 5)])).toBe(true);
+    expect(overlapsAny(box(0, 0), [box(60, 0), box(0, 20)])).toBe(false);
+  });
+
+  it("treats a shaky press as a click and a real move as a drag", () => {
+    expect(isDrag({ x: 100, y: 100 }, { x: 102, y: 101 })).toBe(false);
+    expect(isDrag({ x: 100, y: 100 }, { x: 110, y: 100 })).toBe(true);
+  });
+
   const data: GraphData = {
     nodes: [node("1", "SalesOrder"), node("2", "Delivery"), node("3", "Product")],
     links: [
@@ -114,10 +139,12 @@ describe("graph helpers", () => {
     ],
   };
 
-  it("colours highlighted nodes in the highlight colour and the selected node white", () => {
-    expect(nodeColor(node("1", "SalesOrder"), new Set(["1"]), null)).toBe(HIGHLIGHT_COLOR);
-    expect(nodeColor(node("1", "SalesOrder"), new Set(), "1")).toBe("#ffffff");
-    expect(nodeColor(node("2", "Delivery"), new Set(), null)).toBe(TYPE_COLORS.Delivery);
+  it("keeps every record in its type colour and fades those outside the answer", () => {
+    const answer = new Set(["1"]);
+    expect(nodeColor(node("1", "SalesOrder"), answer, null)).toBe(TYPE_COLORS.SalesOrder);
+    expect(nodeColor(node("2", "Delivery"), answer, "2")).toBe(TYPE_COLORS.Delivery);
+    expect(nodeColor(node("3", "Delivery"), answer, "2")).toBe(TYPE_COLORS.Delivery + "66");
+    expect(nodeColor(node("3", "Delivery"), new Set(), null)).toBe(TYPE_COLORS.Delivery);
   });
 
   it("dims cancelled invoices and finds records by name", () => {

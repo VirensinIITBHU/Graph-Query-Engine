@@ -110,7 +110,7 @@ export default function GraphPanel() {
           </p>
         )}
 
-        <Legend />
+        <Legend mode={mode} />
         {selectedId && (
           <NodeDetailPanel key={selectedId} id={selectedId} onClose={() => selectNode(null)} onOpen={selectNode} />
         )}

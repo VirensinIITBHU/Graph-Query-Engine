@@ -24,20 +24,22 @@ export const TYPE_COLORS: Record<NodeLabel, string> = {
 /** Cancelled invoices, and the documents that cancelled them, are dimmed: they no longer count. */
 export const CANCELLED_COLOR = "#7a2f4f";
 
+/** Outline of records used in the answer, and of the selected one. The dot itself keeps its type colour. */
 export const HIGHLIGHT_COLOR = "#ffffff";
-export const SELECTED_COLOR = "#ffffff";
+export const SELECTED_COLOR = "#fde047";
 export const DEFAULT_COLOR = "#64748b";
+const FADED = "66"; // 40% opacity, as the last two digits of a hex colour
 
-/** Colour of a node: selected beats highlighted, which beats its type colour. */
+/** Colour of a node: always its type, faded when an answer is shown and this record is not part of it. */
 export function nodeColor(
   node: GraphNode,
   highlighted: ReadonlySet<string>,
   selectedId: string | null,
 ): string {
-  if (node.id === selectedId) return SELECTED_COLOR;
-  if (highlighted.has(node.id)) return HIGHLIGHT_COLOR;
-  if (node.status === "cancelled" || node.status === "cancellation") return CANCELLED_COLOR;
-  return TYPE_COLORS[node.label] ?? DEFAULT_COLOR;
+  const cancelled = node.status === "cancelled" || node.status === "cancellation";
+  const color = cancelled ? CANCELLED_COLOR : TYPE_COLORS[node.label] ?? DEFAULT_COLOR;
+  const faded = highlighted.size > 0 && !highlighted.has(node.id) && node.id !== selectedId;
+  return faded ? color + FADED : color;
 }
 
 /** Size from PageRank, capped so the most influential nodes stay readable. Radius grows with the square root. */
@@ -73,6 +75,66 @@ export function filterGraph(data: GraphData, enabledLabels: ReadonlySet<string>,
     (l) => kept.has(endpointId(l.source)) && kept.has(endpointId(l.target)),
   );
   return { nodes, links };
+}
+
+/** Radius of a node's circle in the 2D view, before zoom. */
+export function nodeRadius(node: GraphNode): number {
+  return Math.sqrt(nodeSize(node)) * 4;
+}
+
+const CLICK_MARGIN_PX = 10; // how far beside a circle a click still counts
+const CLOSE_PX = 5; // this close to a circle, it wins over a name
+const LABEL_HEIGHT_PX = 16;
+const LABEL_CHAR_PX = 6.5;
+
+/**
+ * The node a click in the 2D view is meant for: the nearest circle, or else the name that was clicked.
+ * `at` is in graph coordinates; `scale` is the zoom, so margins stay the same size on screen.
+ */
+export function nodeAt<T extends GraphNode & { x?: number; y?: number }>(
+  nodes: T[],
+  at: { x: number; y: number },
+  scale: number,
+  hasLabel: (node: T) => boolean,
+): T | null {
+  let circle: T | null = null;
+  let label: T | null = null;
+  let circleGap = CLICK_MARGIN_PX;
+  let labelGap = Infinity;
+  for (const n of nodes) {
+    if (n.x === undefined || n.y === undefined) continue;
+    const dx = Math.abs(at.x - n.x) * scale;
+    const below = (at.y - n.y - nodeRadius(n)) * scale;
+    const gap = (Math.hypot(at.x - n.x, at.y - n.y) - nodeRadius(n)) * scale;
+    if (gap <= circleGap) {
+      circle = n;
+      circleGap = gap;
+    }
+    const onLabel = below >= 0 && below <= LABEL_HEIGHT_PX && dx <= (nodeTitle(n).length * LABEL_CHAR_PX) / 2;
+    if (onLabel && dx < labelGap && hasLabel(n)) {
+      label = n;
+      labelGap = dx;
+    }
+  }
+  return circle && circleGap <= CLOSE_PX ? circle : label ?? circle;
+}
+
+export interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export function overlapsAny(box: Box, others: Box[]): boolean {
+  return others.some((o) => box.left < o.right && box.right > o.left && box.top < o.bottom && box.bottom > o.top);
+}
+
+/** Hands shake: a press that moves less than this many pixels is a click, not a drag. */
+export const CLICK_TOLERANCE_PX = 5;
+
+export function isDrag(start: { x: number; y: number }, now: { x: number; y: number }): boolean {
+  return Math.hypot(now.x - start.x, now.y - start.y) > CLICK_TOLERANCE_PX;
 }
 
 /** Average position and the largest distance from it: used to frame the camera on a set of nodes. */
