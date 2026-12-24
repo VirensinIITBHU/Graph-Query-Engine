@@ -24,7 +24,7 @@ Not captured: the live refresh of open pages after a real import (feature 6 belo
 
 Model used: `openai/gpt-oss-20b` throughout. Screenshots 01–02 and 07–10 need no model. 03–06 and the video were answered through OpenRouter, because the Groq free tier's limit of 100 requests a day had been reached. It is the same model name on both providers.
 
-## Features added or changed since commit 9fb4706
+## Features added or changed since commit b15eb2c
 
 The "why" comes from the README, ARCHITECTURE.md, the guide and code comments. Any motivation beyond those is **not verified**.
 
@@ -200,15 +200,15 @@ Speed, measured on this machine (200 runs each):
 
 ## Bugs and surprises (from commit messages and code comments only)
 
-- **Invoices and cancellations in one table** doubled every count and hid that only 3 invoices are still valid (commit `3dde69d`; ARCHITECTURE.md).
-- **Numbers arrive as text** in the source: "Left that way, sorting is alphabetical and sums fail" (`dataset.py`; commit `3dde69d` "Store amounts as numbers").
+- **Invoices and cancellations in one table** doubled every count and hid that only 3 invoices are still valid (commit `6d230f4`; ARCHITECTURE.md).
+- **Numbers arrive as text** in the source: "Left that way, sorting is alphabetical and sums fail" (`dataset.py`; commit `6d230f4` "Store amounts as numbers").
 - **`sum(DISTINCT x)` silently drops records that share an amount**, so the guard rejects it and tells the model to use `WITH DISTINCT node` first (`guards.py`).
 - **Neo4j runs a query with an unknown label or property and quietly returns nothing.** The warning is turned into an error the model can fix (`guards.py`, `unknown_names`).
-- **Directed analytics gave products zero connections**, because products only have incoming links. The analytics now use an undirected projection (`gds_analytics.py`; commit `3dde69d`).
+- **Directed analytics gave products zero connections**, because products only have incoming links. The analytics now use an undirected projection (`gds_analytics.py`; commit `6d230f4`).
 - **The same question produced different queries and sometimes different answers**, which led to the verified queries (ARCHITECTURE.md §3).
-- **Highlights were found by a regex over the answer text.** Now only IDs returned by the query are highlighted (commit `6904222`).
-- **Per-question state carried over into retries**; prompts built with f-strings had brace-escaping bugs (commit `6904222`).
-- **2D clicks were unreliable.** Clicks are now worked out from node positions with a margin, and tiny mouse movements are ignored (commit `9fb4706`).
+- **Highlights were found by a regex over the answer text.** Now only IDs returned by the query are highlighted (commit `21ba219`).
+- **Per-question state carried over into retries**; prompts built with f-strings had brace-escaping bugs (commit `21ba219`).
+- **2D clicks were unreliable.** Clicks are now worked out from node positions with a margin, and tiny mouse movements are ignored (commit `b15eb2c`).
 - **An import can clear the ID cache while a question is being answered**, so the agent reads a local copy (`workflow.py`).
 - **An empty CSV cell must not erase an existing value** on update (`importing.py`).
 
