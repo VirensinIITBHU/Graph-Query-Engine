@@ -11,9 +11,12 @@ from app.agents.guards import (
     clean_cypher,
     effective_limit,
     ensure_limit,
+    fix_directions,
+    impossible_filters,
     nodes_in_rows,
     tidy_numbers,
     unknown_names,
+    wrong_directions,
     wrong_totals,
 )
 from app.agents.presentation import SAMPLE_ROWS, column_totals, digits_for_words, message, states, unsupported_values
@@ -96,8 +99,9 @@ Properties (use these exact names, never guess one):
   SalesOrder: totalNetAmount (number), creationDate, requestedDeliveryDate, transactionCurrency,
     flowStatus = 'no_delivery' | 'not_invoiced' (delivered, never invoiced) | 'invoice_cancelled' | 'invoiced' (valid invoice)
   Delivery: creationDate, actualGoodsMovementDate (null = goods have not left yet), overallGoodsMovementStatus
-  BillingDocument: kind = 'invoice' | 'cancellation'; status = 'valid' | 'cancelled' (invoices only);
-    totalNetAmount (number), billingDocumentDate, creationDate
+  BillingDocument: kind = 'invoice' | 'cancellation'; totalNetAmount (number), billingDocumentDate, creationDate;
+    status exists ONLY on invoices: 'valid' or 'cancelled'. A cancellation document has no status.
+    Cancelled invoices: (i:BillingDocument {kind: 'invoice', status: 'cancelled'}), the same ones a cancellation CANCELS.
   JournalEntry: amountInTransactionCurrency (number), postingDate
 IMPORTANT: most invoices were cancelled later. When counting or adding up invoices, always filter kind = 'invoice',
 and use status = 'valid' for what is billed today. There is no customer payment data.
@@ -142,7 +146,12 @@ Earlier conversation, for resolving references such as "that order" (may be empt
 
 Question: {question}
 Previous query that failed (may be "None"): {previous}
-Its error: {error}"""
+Problems found so far, oldest first (fix ALL of them, do not bring back an earlier one): {error}"""
+
+NO_ROWS_HINT = ("The query ran but returned no rows. Check that every relationship points the way the schema shows, "
+                "and that no filter contradicts the question or another part of the query: for example, an invoice "
+                "that was cancelled has status 'cancelled', so status = 'valid' together with CANCELS finds nothing. "
+                "If the query is correct, return it unchanged.")
 
 SUMMARY_PROMPT = """Answer the user's question using ONLY the data below, which came from a database query.
 
@@ -204,18 +213,21 @@ def route_node(state: GraphQAState):
 
 
 def generate_cypher_node(state: GraphQAState):
+    # Every problem from earlier attempts, so fixing one does not bring back another.
+    problems = state["problems"] + ([state["error_message"]] if state["error_message"] else [])
     prompt = fill(
         CYPHER_PROMPT,
         schema=SCHEMA,
         limit=str(DEFAULT_LIMIT),
         history=state["history"] or "(none)",
         previous=state["generated_cypher"] or "None",
-        error=state["error_message"] or "None",
+        error=" ".join(f"{n}. {p}" for n, p in enumerate(problems, 1)) or "None",
         question=state["original_question"],
     )
     return {
         "generated_cypher": clean_cypher(ask(prompt)),
         "retry_count": state["retry_count"] + 1,
+        "problems": problems,
         "query_name": None,  # also reached when a verified query failed: do not run that one again
         "query_params": {},
     }
@@ -223,10 +235,11 @@ def generate_cypher_node(state: GraphQAState):
 
 def execute_node(state: GraphQAState):
     name = state["query_name"]
-    cypher = state["generated_cypher"] if name else ensure_limit(state["generated_cypher"])
+    # A backwards arrow in a query the model wrote is turned round here rather than costing an attempt.
+    cypher = state["generated_cypher"] if name else ensure_limit(fix_directions(state["generated_cypher"]))
     failed = {"generated_cypher": cypher, "db_results": [], "row_count": 0, "highlighted_nodes": []}
 
-    problem = check_read_only(cypher) or wrong_totals(cypher)
+    problem = check_read_only(cypher) or wrong_totals(cypher) or (None if name else wrong_directions(cypher) or impossible_filters(cypher))
     if problem:
         return {**failed, "error_message": problem}
 
@@ -240,6 +253,10 @@ def execute_node(state: GraphQAState):
         return {**failed, "error_message": str(exc)}
     if problem:
         return {**failed, "error_message": problem}
+    # A query the model wrote can run cleanly and still find nothing because a filter contradicts the
+    # question (status = 'valid' when it asks about cancellations). Ask it to look once more.
+    if not name and not rows and not state["empty_rechecked"] and state["retry_count"] < MAX_ATTEMPTS:
+        return {**failed, "error_message": NO_ROWS_HINT, "empty_rechecked": True}
 
     # A verified "top N" query returns N rows because N were asked for: that is not a cut-off list.
     asked_for_n = name is not None and "limit" in QUERIES[name].params
@@ -301,7 +318,10 @@ def after_route(state: GraphQAState):
 
 def after_execute(state: GraphQAState):
     if state["error_message"] and state["retry_count"] < MAX_ATTEMPTS:
+        log.info("query sent back (attempt %d): %s", state["retry_count"], state["error_message"][:300])
         return "generate"
+    if state["error_message"]:
+        log.info("query given up after %d attempts: %s", state["retry_count"], state["error_message"][:300])
     return "summarize"
 
 
@@ -336,6 +356,8 @@ def initial_state(question: str, history: str) -> dict:
         "highlighted_nodes": [],
         "error_message": "",
         "retry_count": 0,
+        "empty_rechecked": False,
+        "problems": [],
         "final_answer": "",
         "checked": False,
     }

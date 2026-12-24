@@ -193,6 +193,40 @@ class AgentPipeline(unittest.TestCase):
         _, answer, _, _ = self.ask([route, "Order 740599.", "Order 740598."], rows)
         self.assertEqual(answer["text"], message("rows_only", "en", count=1))
 
+    def test_backwards_link_is_turned_round_without_another_attempt(self):
+        free = '{"in_domain": true, "language": "en", "query": null}'
+        _, answer, calls, session = self.ask(
+            [free, "MATCH (p:Plant)-[:SHIPS_FROM]->(d:Delivery) RETURN count(d) AS n", "There are 100."], [{"n": 100}])
+        self.assertEqual((answer["text"], calls, len(session.queries)), ("There are 100.", 3, 1))
+        self.assertIn("(p:Plant)<-[:SHIPS_FROM]-(d:Delivery)", session.queries[0])
+        self.assertIn("(p:Plant)<-[:SHIPS_FROM]-(d:Delivery)", answer["cypher"])
+
+    def test_every_earlier_problem_is_shown_on_retry(self):
+        free = '{"in_domain": true, "language": "en", "query": null}'
+        backwards = "MATCH (c:Customer)-[:PLACED]->(d:Delivery) RETURN count(d) AS n"
+        delete = "MATCH (n) DELETE n"
+        prompts = []
+
+        def model(prompt):
+            prompts.append(prompt)
+            return [free, backwards, delete, "MATCH (n:SalesOrder) RETURN count(n) AS n", "There are 100."][len(prompts) - 1]
+
+        session = FakeSession([{"n": 100}])
+        with mock.patch.object(workflow, "ask", side_effect=model), \
+             mock.patch.object(workflow, "read_session", return_value=session), \
+             mock.patch.object(workflow, "known_records", return_value=({}, {})):
+            client.post("/api/chat", json={"query": "q", "session_id": "p2"})
+        self.assertIn("1. (Customer)-[:PLACED]->(Delivery) joins the wrong labels", prompts[3])
+        self.assertIn("2. The query uses DELETE", prompts[3])
+
+    def test_written_query_with_no_rows_is_checked_once(self):
+        free = '{"in_domain": true, "language": "en", "query": null}'
+        q = "MATCH (n:SalesOrder) WHERE n.flowStatus = 'x' RETURN n.id AS id"
+        steps, answer, calls, session = self.ask([free, q, q], [])
+        self.assertEqual(steps, ["understanding", "writing", "reading", "writing", "reading", "answering"])
+        self.assertEqual((answer["text"], answer["error_code"], calls, len(session.queries)),
+                         (message("no_rows", "en"), None, 3, 2))
+
     def test_no_rows_gives_a_fixed_reply(self):
         _, answer, calls, _ = self.ask(
             ['{"in_domain": true, "language": "hinglish", "query": "split_deliveries"}'], [])

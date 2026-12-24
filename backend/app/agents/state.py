@@ -15,5 +15,7 @@ class GraphQAState(TypedDict):
     highlighted_nodes: List[Dict[str, str]]  # {id, label} for nodes that actually appear in db_results
     error_message: str
     retry_count: int
+    problems: List[str]               # what was wrong with each earlier attempt, shown to the model on retry
+    empty_rechecked: bool             # an AI-written query found nothing and was sent back once to check
     final_answer: str
     checked: bool                     # every ID and number in the answer was found in the rows

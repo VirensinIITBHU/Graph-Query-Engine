@@ -6,13 +6,17 @@ Run from the backend folder:  python3 -m unittest tests.test_guards -v
 import unittest
 
 from app.agents.guards import (
+    RELATIONSHIPS,
     check_read_only,
     clean_cypher,
+    fix_directions,
+    impossible_filters,
     effective_limit,
     ensure_limit,
     ids_in_rows,
     tidy_numbers,
     unknown_names,
+    wrong_directions,
     wrong_totals,
 )
 
@@ -106,6 +110,100 @@ class GroundedHighlights(unittest.TestCase):
     def test_duplicates_are_removed(self):
         rows = [{"a": "740506"}, {"a": "740506"}]
         self.assertEqual(ids_in_rows(rows, self.KNOWN), ["740506"])
+
+
+class DirectionCheck(unittest.TestCase):
+    # The query the model really wrote for "cancelled invoices per plant": it ran, found nothing, raised nothing.
+    BACKWARDS = """MATCH (p:Plant)-[:SHIPS_FROM]->(d:Delivery)
+MATCH (d)-[:BILLED_FOR]->(inv:BillingDocument)
+MATCH (canc:BillingDocument)-[:CANCELS]->(inv)
+RETURN p.id, count(DISTINCT inv) AS n"""
+
+    def test_backwards_links_are_named(self):
+        problem = wrong_directions(self.BACKWARDS)
+        self.assertIn("(Plant)-[:SHIPS_FROM]->(Delivery) is backwards", problem)
+        self.assertIn("(Delivery)-[:BILLED_FOR]->(BillingDocument) is backwards", problem)
+        self.assertNotIn("CANCELS", problem)
+
+    def test_correct_queries_pass_in_either_writing_direction(self):
+        for q in [
+            "MATCH (c:BillingDocument)-[:CANCELS]->(i:BillingDocument)-[:BILLED_FOR]->(d:Delivery)-[:SHIPS_FROM]->(p:Plant) RETURN p.id",
+            "MATCH (pl:Plant)<-[:SHIPS_FROM]-(d:Delivery)<-[:BILLED_FOR]-(i:BillingDocument {kind:'invoice'}) RETURN pl.id",
+            "MATCH (c:Customer) WHERE NOT (c)-[:PLACED]->(:SalesOrder) RETURN c.id",
+            "MATCH (so:SalesOrder)-[r:CONTAINS {quantity: 1}]->(p:Product) RETURN so.id",
+        ]:
+            self.assertIsNone(wrong_directions(q), q)
+
+    def test_wrong_labels_and_left_arrows_are_caught(self):
+        self.assertIn("is backwards", wrong_directions("MATCH (so:SalesOrder)<-[:CONTAINS]-(p:Product) RETURN so.id"))
+        self.assertIn("wrong labels", wrong_directions("MATCH (c:Customer)-[:PLACED]->(d:Delivery) RETURN c.id"))
+
+    def test_unlabelled_or_undirected_hops_are_left_alone(self):
+        self.assertIsNone(wrong_directions("MATCH (a)-[:PLACED]->(b) RETURN a"))
+        self.assertIsNone(wrong_directions("MATCH (p:Plant)-[:SHIPS_FROM]-(d:Delivery) RETURN p"))
+
+    def test_no_verified_query_is_flagged(self):
+        from app.agents.verified_queries import QUERIES
+        for name, q in QUERIES.items():
+            self.assertIsNone(wrong_directions(q.cypher), name)
+
+    def test_backwards_links_are_turned_round(self):
+        fixed = fix_directions(self.BACKWARDS)
+        self.assertIn("(p:Plant)<-[:SHIPS_FROM]-(d:Delivery)", fixed)
+        self.assertIn("(d)<-[:BILLED_FOR]-(inv:BillingDocument)", fixed)
+        self.assertIn("(canc:BillingDocument)-[:CANCELS]->(inv)", fixed)
+        self.assertIsNone(wrong_directions(fixed))
+        chain = "MATCH (so:SalesOrder)<-[r:CONTAINS {quantity: 1}]-(p:Product)<-[:BILLS_PRODUCT]-(b:BillingDocument) RETURN so.id"
+        self.assertEqual(fix_directions(chain),
+                         "MATCH (so:SalesOrder)-[r:CONTAINS {quantity: 1}]->(p:Product)<-[:BILLS_PRODUCT]-(b:BillingDocument) RETURN so.id")
+
+    def test_correct_and_wrong_label_queries_are_not_rewritten(self):
+        from app.agents.verified_queries import QUERIES
+        for q in [q.cypher for q in QUERIES.values()] + ["MATCH (c:Customer)-[:PLACED]->(d:Delivery) RETURN c.id"]:
+            self.assertEqual(fix_directions(q), q)
+
+    def test_schema_shown_to_the_model_matches(self):
+        from app.agents.workflow import SCHEMA
+        for rel, (start, end) in RELATIONSHIPS.items():
+            self.assertRegex(SCHEMA, rf"\({start}[^)]*\)-\[:{rel}[^\]]*\]->\({end}[^)]*\)", rel)
+
+
+class ImpossibleFilters(unittest.TestCase):
+    def test_valid_invoice_that_was_cancelled_is_caught(self):
+        # The filter the model kept writing for "invoices that were later cancelled".
+        for q in [
+            "MATCH (inv:BillingDocument {kind:'invoice', status:'valid'})-[:BILLED_FOR]->(d:Delivery) "
+            "MATCH (canc:BillingDocument)-[:CANCELS]->(inv) RETURN count(inv)",
+            "MATCH (inv:BillingDocument)<-[:CANCELS]-(c:BillingDocument) WHERE inv.status = 'valid' RETURN count(inv)",
+        ]:
+            self.assertIn("can never match", impossible_filters(q), q)
+
+    def test_status_on_a_cancellation_is_caught(self):
+        # Also written by the model: cancellations have no status, so this found nothing.
+        for q in [
+            "MATCH (c:BillingDocument {kind:'cancellation', status:'cancelled'})-[:CANCELS]->(i:BillingDocument) RETURN count(c)",
+            "MATCH (i:BillingDocument)<-[:CANCELS]-(c:BillingDocument) WHERE c.status = 'cancelled' RETURN count(c)",
+            "MATCH (c:BillingDocument) WHERE c.kind = 'cancellation' AND c.status = 'valid' RETURN count(c)",
+        ]:
+            self.assertIn("cancellations have no status", impossible_filters(q), q)
+
+    def test_optional_or_negated_cancels_is_fine(self):
+        for q in [
+            "MATCH (i:BillingDocument {status:'valid'}) WHERE NOT (i)<-[:CANCELS]-() RETURN i.id",
+            "MATCH (i:BillingDocument {status:'valid'}) OPTIONAL MATCH (x:BillingDocument)-[:CANCELS]->(i) RETURN i.id",
+            "MATCH (i:BillingDocument)<-[:CANCELS]-(c:BillingDocument) WHERE i.status = 'cancelled' RETURN i.id",
+        ]:
+            self.assertIsNone(impossible_filters(q), q)
+
+    def test_no_verified_query_is_flagged(self):
+        from app.agents.verified_queries import QUERIES
+        for name, q in QUERIES.items():
+            self.assertIsNone(impossible_filters(q.cypher), name)
+
+
+class CleanCypher(unittest.TestCase):
+    def test_a_lead_in_line_is_dropped(self):
+        self.assertEqual(clean_cypher("Here is the query:\nMATCH (n) RETURN n;"), "MATCH (n) RETURN n")
 
 
 if __name__ == "__main__":

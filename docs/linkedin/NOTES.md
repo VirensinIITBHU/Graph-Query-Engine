@@ -109,7 +109,7 @@ Checked before the screenshot, by two independent routes that both return exactl
 
 The model counts cancellation documents (`count(DISTINCT c)`), not invoices. That gives the same numbers here because each cancelled invoice has exactly one cancellation.
 
-### The same question worded differently failed
+### The same question worded differently failed, and the fix
 
 First wording: "For each plant, how many invoices for deliveries shipped from it were later cancelled?" Asked twice (once on Groq, once on OpenRouter), the model wrote a query that returned 0 rows both times, and the app answered "No matching records were found in the data." The query from the first attempt:
 
@@ -125,7 +125,23 @@ ORDER BY cancelledInvoices DESC
 LIMIT 50
 ```
 
-It reverses two relationships (`SHIPS_FROM` and `BILLED_FOR`) and asks for *valid* invoices that were cancelled. The safety checks pass it, because every label, relationship and property exists. The answer was not wrong in a misleading way: it said nothing was found and showed the query. But it shows the limit of AI-written queries, and why the common questions use verified ones.
+It reverses two relationships (`SHIPS_FROM` and `BILLED_FOR`) and asks for *valid* invoices that were cancelled. At the time the safety checks passed it, because every label, relationship and property exists. Neo4j ran it without a warning and found nothing, so the agent had no error to retry on. The answer was not wrong in a misleading way: it said nothing was found and showed the query.
+
+**Fixed afterwards** (this branch, `backend/app/agents/guards.py` and `workflow.py`):
+- **Backwards arrows are turned round before the query runs** (`fix_directions`). Each relationship type goes one way only, so a reversed arrow between two known labels has exactly one correct reading. The corrected query is what "How I got this" shows. An arrow between the wrong labels is sent back to the model with the reason (`wrong_directions`).
+- **Filters the data can never meet are sent back** (`impossible_filters`): an invoice that a cancellation CANCELS filtered on `status = 'valid'`, and any status filter on a cancellation document, which has no status. The model wrote both kinds during testing. Only required `MATCH` patterns count, so `OPTIONAL MATCH` and `WHERE NOT (...)` are left alone.
+- **An AI-written query that runs but finds nothing is sent back once** with a hint to check directions and filters. If the next one also finds nothing, the reply is still "No matching records were found".
+- On a retry the model sees every problem found so far, a lead-in line before the query is dropped, and every sent-back query is logged with its reason.
+
+Measured on OpenRouter (`openai/gpt-oss-20b`, sample data):
+
+| Version | First wording, correct answers | Notes |
+|---|---|---|
+| Before the fix | 0 of 2 | 0 rows, "No matching records were found" |
+| With the checks, sending every problem back to the model | 1 of 5 | the model fixed one problem and brought back another until the 3 attempts ran out; the reply was "I couldn't turn that into a working query" |
+| With backwards arrows turned round automatically | 5 of 5 | plus 2 of 2 for the second wording |
+
+Of the 7 final answers, 6 returned the 4 rows above (71, 7, 1, 1). One also listed the fifth plant, 1920, with 0, which is also correct (checked by running its query). One run in five still needed one retry for the 'valid' filter. These are 7 runs, not a benchmark: an AI-written query can still be wrong in ways no check catches, which is why the common questions use verified queries.
 
 ## Graph vs SQL: one 3-relationship question
 
@@ -171,13 +187,14 @@ Speed, measured on this machine (200 runs each):
 
 | Suite | Command | Ran | Passed | Failed | Skipped |
 |---|---|---|---|---|---|
-| Backend unit + mocked API (guards, answers, mocked API, imports) | `make test-backend` | 72 | 72 | 0 | 0 |
+| Backend unit + mocked API (guards, answers, mocked API, imports) | `make test-backend` | 88 | 88 | 0 | 0 |
 | Data checks against the database | `make test-data` | 11 | 11 | 0 | 0 |
 | Live questions through the real model (OpenRouter, `openai/gpt-oss-20b`) | `python3 -m unittest tests.test_chat_queries` | 14 | 14 | 0 | 0 |
 | Frontend unit tests (Vitest) | `make test-frontend` | 27 | 27 | 0 | 0 |
 | Frontend lint, type check, production build | `make test-frontend` | | all passed | | |
 
-- Backend unit and frontend results are from 2026-12-24. The code has not changed since.
+- Backend unit tests: 88 after the query-check fix above (72 before it, 16 new). Frontend results are from 2026-12-24; the frontend has not changed since.
+- The live suite was run again after the fix, on OpenRouter: 14 ran, 14 passed.
 - The data checks and live questions were run on 2026-12-24/25 after the sample-only reseed. The same live suite on Groq ran 6 questions, all passing, and skipped 8 because Groq's free tier allows 100 requests a day.
 - With the extra imported rows still loaded, the data checks and 3–4 live questions failed. All of those failures compared against sample-only numbers (e.g. 112 orders vs 100 expected, 82 cancelled vs 80). The README warns that adding data makes these suites fail.
 
