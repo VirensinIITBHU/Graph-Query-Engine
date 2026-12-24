@@ -50,15 +50,22 @@ _known: tuple[dict[str, str], dict[str, str]] | None = None
 
 
 def known_records() -> tuple[dict[str, str], dict[str, str]]:
-    """(ID -> label, ID -> name) for every record, loaded once. Grounds IDs and highlights in real data."""
+    """(ID -> label, ID -> name) for every record, kept until the data changes. Grounds IDs and highlights in real data."""
     global _known
-    if _known is None:
+    known = _known  # a local copy: an import may reset the cache at any moment
+    if known is None:
         with read_session() as session:
             rows = session.run(
                 "MATCH (n) WHERE n.id IS NOT NULL RETURN n.id AS id, labels(n)[0] AS label, n.name AS name"
             ).data()
-        _known = ({r["id"]: r["label"] for r in rows}, {r["id"]: r["name"] for r in rows if r["name"]})
-    return _known
+        known = _known = ({r["id"]: r["label"] for r in rows}, {r["id"]: r["name"] for r in rows if r["name"]})
+    return known
+
+
+def forget_records() -> None:
+    """Call after the data changes, so new IDs and names are recognised."""
+    global _known
+    _known = None
 
 
 def fill(template: str, **values: str) -> str:

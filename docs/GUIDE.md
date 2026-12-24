@@ -4,7 +4,7 @@ The same guide is in the app (**Guide** button, top right).
 
 ## What this is
 
-It shows what happened to 100 sales orders, and answers questions about them. The **Overview** tab shows how many orders reached each step and where the others stopped. The **chat** answers questions in English, Hindi or Hinglish. The **Network** tab is optional: it draws the same records as connected dots.
+It shows what happened to a set of sales orders (100 in the sample data), and answers questions about them. The **Overview** tab shows how many orders reached each step and where the others stopped. The **chat** answers questions in English, Hindi or Hinglish. The **Network** tab is optional: it draws the same records as connected dots.
 
 ## The life of an order
 
@@ -18,7 +18,7 @@ Most orders end differently: 80 were invoiced and then had that invoice cancelle
 
 ## Questions to try
 
-These were checked against the data. The wording may vary; the facts should match.
+These were checked against the sample data; adding data changes some results. The wording may vary; the facts should match.
 
 | Question | Expected result |
 |---|---|
@@ -32,6 +32,13 @@ These were checked against the data. The wording may vary; the facts should matc
 | कितने ऑर्डर के इनवॉइस रद्द हुए? | 80, answered in Hindi |
 | Trace order 999999 | Told that it is not in the data |
 | Write a poem about supply chains. | Refused: only dataset questions are answered |
+
+## Adding data
+
+- Press **Add data** and choose a JSON or CSV file, or paste text. You see a check and a preview before anything is saved.
+- A row whose ID already exists updates that record. Files can arrive in any order; links appear once both records are there.
+- If one row has a problem, nothing is saved, and you are told which row to fix.
+- Open pages pick up new data within about 10 seconds.
 
 ## Can I trust an answer?
 

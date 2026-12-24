@@ -1,0 +1,23 @@
+{
+  "sales_order_headers": [
+    {"salesOrder": "900001", "soldToParty": "320000083", "creationDate": "2025-08-01", "totalNetAmount": 1500, "transactionCurrency": "INR"}
+  ],
+  "sales_order_items": [
+    {"salesOrder": "900001", "salesOrderItem": "10", "material": "S8907367039280", "requestedQuantity": 3, "netAmount": 1500}
+  ],
+  "outbound_delivery_headers": [
+    {"deliveryDocument": "89000001", "creationDate": "2025-08-02", "actualGoodsMovementDate": "2025-08-03"}
+  ],
+  "outbound_delivery_items": [
+    {"deliveryDocument": "89000001", "deliveryDocumentItem": "10", "referenceSdDocument": "900001", "plant": "WB05"}
+  ],
+  "billing_document_headers": [
+    {"billingDocument": "99000001", "billingDocumentType": "F2", "creationDate": "2025-08-04", "totalNetAmount": 1500, "accountingDocument": "9900000001"}
+  ],
+  "billing_document_items": [
+    {"billingDocument": "99000001", "billingDocumentItem": "10", "material": "S8907367039280", "referenceSdDocument": "89000001", "billingQuantity": 3, "netAmount": 1500}
+  ],
+  "journal_entry_items_accounts_receivable": [
+    {"accountingDocument": "9900000001", "accountingDocumentItem": "1", "amountInTransactionCurrency": 1500, "postingDate": "2025-08-04"}
+  ]
+}

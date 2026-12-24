@@ -11,6 +11,7 @@ See what happened to every order in a sales dataset, and ask about it in English
 - **Checks itself.** Every ID and number in an answer must appear in the rows; otherwise it is rewritten, or the rows are shown instead. Unknown IDs are reported, not guessed.
 - **Shows its work.** Live progress while you wait, then the query, the full rows and, where it fits, a chart drawn from those rows.
 - **Speaks your language.** English, Hindi and Hinglish, with voice input where the browser supports it.
+- **Takes new data.** Add records from JSON or CSV in the app or through the API, with a check and a preview first. Open pages update by themselves.
 - **Explores the network.** An optional 2D/3D view of all 554 records, focused on the ones behind the last answer.
 
 ![An answer's records in the network view](docs/images/network.jpg)
@@ -37,6 +38,24 @@ Useful commands:
 | `make test` | backend unit tests, data checks, frontend lint/types/tests/build |
 | `make test-live` | end-to-end questions through the real model (uses API quota) |
 
+## Adding data
+
+Press **Add data** in the app and choose a JSON, JSON Lines, CSV or TSV file, or paste text. The type of record is worked out from the columns, and you see a check and a preview before anything is saved. Try [docs/examples/new-order.json](docs/examples/new-order.json) (one complete order) or [docs/examples/new-orders.csv](docs/examples/new-orders.csv).
+
+Another system can send the same files:
+
+```bash
+curl -X POST 'http://localhost:8000/api/import?dry_run=true' \
+  -H 'Content-Type: text/csv' --data-binary @docs/examples/new-orders.csv
+```
+
+Remove `dry_run=true` to save. Add `table=sales_order_headers` to name the type yourself; `GET /api/import/tables` lists them.
+
+- A row whose ID already exists updates that record. Files can arrive in any order.
+- One bad row stops the whole file, and the answer says which row to fix.
+- Added rows are kept in `imported-data/` (git-ignored) and survive `make seed FORCE_SEED=1` and `make reset`. To go back to the sample, delete that folder and run `make seed FORCE_SEED=1`.
+- Set `IMPORT_API_KEY` in `.env` if anyone other than you can reach the backend. Without it, anyone who can reach the API can add data.
+
 ## Choosing a model
 
 The app works with any OpenAI-compatible endpoint. Set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` in `.env`. Prices are per million tokens (input / output) on OpenRouter, checked when this was written:
@@ -52,7 +71,7 @@ A typical question takes two model calls, so a few cents buys a lot of questions
 
 ## Questions to try
 
-These were checked against the data. The test suite (`tests/test_chat_queries.py`) asserts most of them.
+These were checked against the sample data; adding data changes some results, and then `make test-data` and `make test-live` fail too. The test suite (`tests/test_chat_queries.py`) asserts most of them.
 
 | Question | Expected |
 |---|---|
@@ -71,11 +90,12 @@ These were checked against the data. The test suite (`tests/test_chat_queries.py
 
 ```mermaid
 flowchart LR
-    UI["Next.js UI<br/>graph + chat"] -- "/api/chat/stream, /api/overview, /api/order, /api/graph" --> API["FastAPI"]
+    UI["Next.js UI<br/>graph + chat"] -- "/api/chat/stream, /api/overview, /api/order, /api/graph, /api/import" --> API["FastAPI"]
     API --> AG["LangGraph agent<br/>route → (write Cypher) → run → answer → check"]
     AG -- "LLM calls" --> LLM["OpenRouter / Groq<br/>(any OpenAI-compatible model)"]
     AG -- "READ-only session" --> DB[("Neo4j 5<br/>+ GDS, APOC")]
     API -- "READ-only account" --> DB
+    API -- "import only: admin account" --> DB
     SEED["seed job<br/>loads CSV/JSONL, runs GDS"] -- "admin account" --> DB
 ```
 
@@ -86,15 +106,15 @@ Details, design decisions and trade-offs are in [ARCHITECTURE.md](ARCHITECTURE.m
 ```
 backend/
   app/
-    api/          chat (plain and streaming), overview, orders, graph
+    api/          chat (plain and streaming), overview, orders, graph, imports
     agents/       LangGraph agent, verified queries, query guards, answer check and charts
-    services/     graph builder and GDS analytics used by the seed job
-    db.py         shared Neo4j drivers (admin for seeding, read-only for the app)
+    services/     source tables, imports, graph builder and GDS analytics
+    db.py         shared Neo4j drivers (admin for seeding and imports, read-only for the rest)
   cli/            bootstrap (account + seed) and seed_db
   tests/          offline unit and mocked API tests, data checks, live question tests
 frontend/
   src/app/        page and layout
-  src/components/ overview, order replay, chat, network, guide
+  src/components/ overview, order replay, chat, network, add data, guide
   src/lib/        API client, types, reducers and pure helpers (with unit tests)
 sap-o2c-data/     the sample dataset (JSONL)
 docker-compose.yml, Makefile, .github/workflows/ci.yml
@@ -102,7 +122,7 @@ docker-compose.yml, Makefile, .github/workflows/ci.yml
 
 ## Security
 
-- The web app and the agent use a **read-only database account**. Its queries also run in Neo4j's READ access mode, so the server refuses writes even if a query tried.
+- The chat agent and all views use a **read-only database account**. Only `POST /api/import` writes, with fixed queries and checked values. Its queries also run in Neo4j's READ access mode, so the server refuses writes even if a query tried.
 - Before running, every generated query is checked: write and procedure keywords are rejected (matched as whole words), and the query must start with a read clause. A `LIMIT` is added when missing.
 - Neo4j **Community** Edition has no role-based permissions, so the read-only guarantee comes from the access mode and the query check, not from database roles. Enterprise Edition would allow a true read-only role.
 - Secrets live in `.env` (git-ignored). Change the sample passwords in `.env.example` before using the stack anywhere other than your own machine.
@@ -113,6 +133,8 @@ docker-compose.yml, Makefile, .github/workflows/ci.yml
 - The answer check covers IDs and numbers. It cannot catch every wrong sentence, so the query and rows are always one click away.
 - The language model can misread a question. Check the query under "How I got this".
 - Chat history lives in the backend's memory: it is lost when the backend restarts.
+- Each import works out all links and network scores again. That takes about half a second on the sample, and grows with the data.
+- Amounts must be in INR, because totals are added up without conversion.
 - No login. This is a demo for one user, not a multi-user service.
 - The model's free tier has a daily request limit.
 

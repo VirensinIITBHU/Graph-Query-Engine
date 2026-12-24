@@ -1,0 +1,111 @@
+{
+  "business_partners": [
+    {"businessPartner": "390000001", "customer": "390000001", "businessPartnerFullName": "Synthetic Sunrise Retail", "businessPartnerName": "Synthetic Sunrise Retail", "creationDate": "2025-07-15", "businessPartnerIsBlocked": false},
+    {"businessPartner": "390000002", "customer": "390000002", "businessPartnerFullName": "Synthetic Coastal Traders", "businessPartnerName": "Synthetic Coastal Traders", "creationDate": "2025-07-15", "businessPartnerIsBlocked": false},
+    {"businessPartner": "390000003", "customer": "390000003", "businessPartnerFullName": "Synthetic Himalaya Stores", "businessPartnerName": "Synthetic Himalaya Stores", "creationDate": "2025-07-15", "businessPartnerIsBlocked": false}
+  ],
+  "business_partner_addresses": [
+    {"businessPartner": "390000001", "addressId": "A0001", "cityName": "Jaipur", "country": "IN", "region": "RJ", "postalCode": "302001"},
+    {"businessPartner": "390000002", "addressId": "A0002", "cityName": "Kochi", "country": "IN", "region": "KL", "postalCode": "682001"},
+    {"businessPartner": "390000003", "addressId": "A0003", "cityName": "Dehradun", "country": "IN", "region": "UK", "postalCode": "248001"}
+  ],
+  "products": [
+    {"product": "SYN-SERUM", "productType": "ZFGD", "creationDate": "2025-07-15", "baseUnit": "PC", "isMarkedForDeletion": false},
+    {"product": "SYN-SHAMPOO", "productType": "ZFGD", "creationDate": "2025-07-15", "baseUnit": "PC", "isMarkedForDeletion": false},
+    {"product": "SYN-BALM", "productType": "ZFGD", "creationDate": "2025-07-15", "baseUnit": "PC", "isMarkedForDeletion": false}
+  ],
+  "product_descriptions": [
+    {"product": "SYN-SERUM", "language": "EN", "productDescription": "SYN VITAMIN C SERUM 30ML"},
+    {"product": "SYN-SHAMPOO", "language": "EN", "productDescription": "SYN HERBAL SHAMPOO 200ML"},
+    {"product": "SYN-BALM", "language": "EN", "productDescription": "SYN BEARD BALM 50G"}
+  ],
+  "plants": [
+    {"plant": "SY01", "plantName": "Synthetic Jaipur Plant", "salesOrganization": "ABCD", "language": "EN"}
+  ],
+  "sales_order_headers": [
+    {"salesOrder": "910001", "salesOrderType": "OR", "soldToParty": "390000001", "creationDate": "2025-08-01", "requestedDeliveryDate": "2025-08-06", "totalNetAmount": 5900, "transactionCurrency": "INR", "overallDeliveryStatus": "C"},
+    {"salesOrder": "910002", "salesOrderType": "OR", "soldToParty": "390000002", "creationDate": "2025-08-02", "requestedDeliveryDate": "2025-08-07", "totalNetAmount": 7000, "transactionCurrency": "INR", "overallDeliveryStatus": "C"},
+    {"salesOrder": "910003", "salesOrderType": "OR", "soldToParty": "390000003", "creationDate": "2025-08-03", "requestedDeliveryDate": "2025-08-08", "totalNetAmount": 6140, "transactionCurrency": "INR", "overallDeliveryStatus": "C"},
+    {"salesOrder": "910004", "salesOrderType": "OR", "soldToParty": "320000083", "creationDate": "2025-08-04", "requestedDeliveryDate": "2025-08-09", "totalNetAmount": 3360, "transactionCurrency": "INR", "overallDeliveryStatus": "C"},
+    {"salesOrder": "910005", "salesOrderType": "OR", "soldToParty": "390000001", "creationDate": "2025-08-05", "requestedDeliveryDate": "2025-08-10", "totalNetAmount": 5250, "transactionCurrency": "INR", "overallDeliveryStatus": "C"},
+    {"salesOrder": "910006", "salesOrderType": "OR", "soldToParty": "390000003", "creationDate": "2025-08-06", "requestedDeliveryDate": "2025-08-11", "totalNetAmount": 3150, "transactionCurrency": "INR", "overallDeliveryStatus": "C"},
+    {"salesOrder": "910007", "salesOrderType": "OR", "soldToParty": "390000002", "creationDate": "2025-08-07", "requestedDeliveryDate": "2025-08-12", "totalNetAmount": 8350, "transactionCurrency": "INR", "overallDeliveryStatus": "C"},
+    {"salesOrder": "910008", "salesOrderType": "OR", "soldToParty": "390000001", "creationDate": "2025-08-08", "requestedDeliveryDate": "2025-08-13", "totalNetAmount": 4050, "transactionCurrency": "INR", "overallDeliveryStatus": "C"},
+    {"salesOrder": "910009", "salesOrderType": "OR", "soldToParty": "390000002", "creationDate": "2025-08-09", "requestedDeliveryDate": "2025-08-14", "totalNetAmount": 13500, "transactionCurrency": "INR", "overallDeliveryStatus": "A"},
+    {"salesOrder": "910010", "salesOrderType": "OR", "soldToParty": "390000003", "creationDate": "2025-08-10", "requestedDeliveryDate": "2025-08-15", "totalNetAmount": 1260, "transactionCurrency": "INR", "overallDeliveryStatus": "A"}
+  ],
+  "sales_order_items": [
+    {"salesOrder": "910001", "salesOrderItem": "10", "material": "SYN-SERUM", "requestedQuantity": 10, "requestedQuantityUnit": "PC", "netAmount": 4500, "transactionCurrency": "INR"},
+    {"salesOrder": "910001", "salesOrderItem": "20", "material": "SYN-SHAMPOO", "requestedQuantity": 5, "requestedQuantityUnit": "PC", "netAmount": 1400, "transactionCurrency": "INR"},
+    {"salesOrder": "910002", "salesOrderItem": "10", "material": "SYN-BALM", "requestedQuantity": 20, "requestedQuantityUnit": "PC", "netAmount": 7000, "transactionCurrency": "INR"},
+    {"salesOrder": "910003", "salesOrderItem": "10", "material": "SYN-SERUM", "requestedQuantity": 4, "requestedQuantityUnit": "PC", "netAmount": 1800, "transactionCurrency": "INR"},
+    {"salesOrder": "910003", "salesOrderItem": "20", "material": "SYN-SHAMPOO", "requestedQuantity": 8, "requestedQuantityUnit": "PC", "netAmount": 2240, "transactionCurrency": "INR"},
+    {"salesOrder": "910003", "salesOrderItem": "30", "material": "SYN-BALM", "requestedQuantity": 6, "requestedQuantityUnit": "PC", "netAmount": 2100, "transactionCurrency": "INR"},
+    {"salesOrder": "910004", "salesOrderItem": "10", "material": "SYN-SHAMPOO", "requestedQuantity": 12, "requestedQuantityUnit": "PC", "netAmount": 3360, "transactionCurrency": "INR"},
+    {"salesOrder": "910005", "salesOrderItem": "10", "material": "SYN-BALM", "requestedQuantity": 15, "requestedQuantityUnit": "PC", "netAmount": 5250, "transactionCurrency": "INR"},
+    {"salesOrder": "910006", "salesOrderItem": "10", "material": "SYN-SERUM", "requestedQuantity": 7, "requestedQuantityUnit": "PC", "netAmount": 3150, "transactionCurrency": "INR"},
+    {"salesOrder": "910007", "salesOrderItem": "10", "material": "SYN-SHAMPOO", "requestedQuantity": 25, "requestedQuantityUnit": "PC", "netAmount": 7000, "transactionCurrency": "INR"},
+    {"salesOrder": "910007", "salesOrderItem": "20", "material": "SYN-SERUM", "requestedQuantity": 3, "requestedQuantityUnit": "PC", "netAmount": 1350, "transactionCurrency": "INR"},
+    {"salesOrder": "910008", "salesOrderItem": "10", "material": "SYN-SERUM", "requestedQuantity": 9, "requestedQuantityUnit": "PC", "netAmount": 4050, "transactionCurrency": "INR"},
+    {"salesOrder": "910009", "salesOrderItem": "10", "material": "SYN-SERUM", "requestedQuantity": 30, "requestedQuantityUnit": "PC", "netAmount": 13500, "transactionCurrency": "INR"},
+    {"salesOrder": "910010", "salesOrderItem": "10", "material": "SYN-BALM", "requestedQuantity": 2, "requestedQuantityUnit": "PC", "netAmount": 700, "transactionCurrency": "INR"},
+    {"salesOrder": "910010", "salesOrderItem": "20", "material": "SYN-SHAMPOO", "requestedQuantity": 2, "requestedQuantityUnit": "PC", "netAmount": 560, "transactionCurrency": "INR"}
+  ],
+  "outbound_delivery_headers": [
+    {"deliveryDocument": "89100001", "creationDate": "2025-08-02", "actualGoodsMovementDate": "2025-08-03", "overallGoodsMovementStatus": "C", "overallPickingStatus": "C"},
+    {"deliveryDocument": "89100002", "creationDate": "2025-08-03", "actualGoodsMovementDate": "2025-08-04", "overallGoodsMovementStatus": "C", "overallPickingStatus": "C"},
+    {"deliveryDocument": "89100003", "creationDate": "2025-08-04", "actualGoodsMovementDate": "2025-08-05", "overallGoodsMovementStatus": "C", "overallPickingStatus": "C"},
+    {"deliveryDocument": "89100004", "creationDate": "2025-08-05", "actualGoodsMovementDate": "2025-08-06", "overallGoodsMovementStatus": "C", "overallPickingStatus": "C"},
+    {"deliveryDocument": "89100005", "creationDate": "2025-08-06", "actualGoodsMovementDate": "2025-08-07", "overallGoodsMovementStatus": "C", "overallPickingStatus": "C"},
+    {"deliveryDocument": "89100006", "creationDate": "2025-08-07", "actualGoodsMovementDate": "2025-08-08", "overallGoodsMovementStatus": "C", "overallPickingStatus": "C"},
+    {"deliveryDocument": "89100007", "creationDate": "2025-08-08", "actualGoodsMovementDate": "2025-08-09", "overallGoodsMovementStatus": "C", "overallPickingStatus": "C"},
+    {"deliveryDocument": "89100008", "creationDate": "2025-08-09", "actualGoodsMovementDate": "2025-08-10", "overallGoodsMovementStatus": "C", "overallPickingStatus": "C"}
+  ],
+  "outbound_delivery_items": [
+    {"deliveryDocument": "89100001", "deliveryDocumentItem": "10", "actualDeliveryQuantity": "10", "deliveryQuantityUnit": "PC", "plant": "SY01", "referenceSdDocument": "910001", "referenceSdDocumentItem": "10"},
+    {"deliveryDocument": "89100001", "deliveryDocumentItem": "20", "actualDeliveryQuantity": "5", "deliveryQuantityUnit": "PC", "plant": "SY01", "referenceSdDocument": "910001", "referenceSdDocumentItem": "20"},
+    {"deliveryDocument": "89100002", "deliveryDocumentItem": "10", "actualDeliveryQuantity": "20", "deliveryQuantityUnit": "PC", "plant": "SY01", "referenceSdDocument": "910002", "referenceSdDocumentItem": "10"},
+    {"deliveryDocument": "89100003", "deliveryDocumentItem": "10", "actualDeliveryQuantity": "4", "deliveryQuantityUnit": "PC", "plant": "SY01", "referenceSdDocument": "910003", "referenceSdDocumentItem": "10"},
+    {"deliveryDocument": "89100003", "deliveryDocumentItem": "20", "actualDeliveryQuantity": "8", "deliveryQuantityUnit": "PC", "plant": "SY01", "referenceSdDocument": "910003", "referenceSdDocumentItem": "20"},
+    {"deliveryDocument": "89100003", "deliveryDocumentItem": "30", "actualDeliveryQuantity": "6", "deliveryQuantityUnit": "PC", "plant": "SY01", "referenceSdDocument": "910003", "referenceSdDocumentItem": "30"},
+    {"deliveryDocument": "89100004", "deliveryDocumentItem": "10", "actualDeliveryQuantity": "12", "deliveryQuantityUnit": "PC", "plant": "SY01", "referenceSdDocument": "910004", "referenceSdDocumentItem": "10"},
+    {"deliveryDocument": "89100005", "deliveryDocumentItem": "10", "actualDeliveryQuantity": "15", "deliveryQuantityUnit": "PC", "plant": "SY01", "referenceSdDocument": "910005", "referenceSdDocumentItem": "10"},
+    {"deliveryDocument": "89100006", "deliveryDocumentItem": "10", "actualDeliveryQuantity": "7", "deliveryQuantityUnit": "PC", "plant": "SY01", "referenceSdDocument": "910006", "referenceSdDocumentItem": "10"},
+    {"deliveryDocument": "89100007", "deliveryDocumentItem": "10", "actualDeliveryQuantity": "25", "deliveryQuantityUnit": "PC", "plant": "SY01", "referenceSdDocument": "910007", "referenceSdDocumentItem": "10"},
+    {"deliveryDocument": "89100007", "deliveryDocumentItem": "20", "actualDeliveryQuantity": "3", "deliveryQuantityUnit": "PC", "plant": "SY01", "referenceSdDocument": "910007", "referenceSdDocumentItem": "20"},
+    {"deliveryDocument": "89100008", "deliveryDocumentItem": "10", "actualDeliveryQuantity": "9", "deliveryQuantityUnit": "PC", "plant": "SY01", "referenceSdDocument": "910008", "referenceSdDocumentItem": "10"}
+  ],
+  "billing_document_headers": [
+    {"billingDocument": "99100001", "billingDocumentType": "F2", "creationDate": "2025-08-04", "billingDocumentDate": "2025-08-04", "billingDocumentIsCancelled": false, "totalNetAmount": 5900, "transactionCurrency": "INR", "accountingDocument": "9910000001", "soldToParty": "390000001"},
+    {"billingDocument": "99100002", "billingDocumentType": "F2", "creationDate": "2025-08-05", "billingDocumentDate": "2025-08-05", "billingDocumentIsCancelled": false, "totalNetAmount": 7000, "transactionCurrency": "INR", "accountingDocument": "9910000002", "soldToParty": "390000002"},
+    {"billingDocument": "99100003", "billingDocumentType": "F2", "creationDate": "2025-08-06", "billingDocumentDate": "2025-08-06", "billingDocumentIsCancelled": false, "totalNetAmount": 6140, "transactionCurrency": "INR", "accountingDocument": "9910000003", "soldToParty": "390000003"},
+    {"billingDocument": "99100004", "billingDocumentType": "F2", "creationDate": "2025-08-07", "billingDocumentDate": "2025-08-07", "billingDocumentIsCancelled": false, "totalNetAmount": 3360, "transactionCurrency": "INR", "accountingDocument": "9910000004", "soldToParty": "320000083"},
+    {"billingDocument": "99100005", "billingDocumentType": "F2", "creationDate": "2025-08-08", "billingDocumentDate": "2025-08-08", "billingDocumentIsCancelled": true, "totalNetAmount": 5250, "transactionCurrency": "INR", "accountingDocument": "9910000005", "soldToParty": "390000001"},
+    {"billingDocument": "99200005", "billingDocumentType": "S1", "creationDate": "2025-08-11", "billingDocumentDate": "2025-08-11", "billingDocumentIsCancelled": false, "totalNetAmount": 5250, "transactionCurrency": "INR", "accountingDocument": "9920000005", "soldToParty": "390000001", "cancelledBillingDocument": "99100005"},
+    {"billingDocument": "99100006", "billingDocumentType": "F2", "creationDate": "2025-08-09", "billingDocumentDate": "2025-08-09", "billingDocumentIsCancelled": true, "totalNetAmount": 3150, "transactionCurrency": "INR", "accountingDocument": "9910000006", "soldToParty": "390000003"},
+    {"billingDocument": "99200006", "billingDocumentType": "S1", "creationDate": "2025-08-12", "billingDocumentDate": "2025-08-12", "billingDocumentIsCancelled": false, "totalNetAmount": 3150, "transactionCurrency": "INR", "accountingDocument": "9920000006", "soldToParty": "390000003", "cancelledBillingDocument": "99100006"}
+  ],
+  "billing_document_items": [
+    {"billingDocument": "99100001", "billingDocumentItem": "10", "material": "SYN-SERUM", "billingQuantity": 10, "billingQuantityUnit": "PC", "netAmount": 4500, "transactionCurrency": "INR", "referenceSdDocument": "89100001", "referenceSdDocumentItem": "10"},
+    {"billingDocument": "99100001", "billingDocumentItem": "20", "material": "SYN-SHAMPOO", "billingQuantity": 5, "billingQuantityUnit": "PC", "netAmount": 1400, "transactionCurrency": "INR", "referenceSdDocument": "89100001", "referenceSdDocumentItem": "20"},
+    {"billingDocument": "99100002", "billingDocumentItem": "10", "material": "SYN-BALM", "billingQuantity": 20, "billingQuantityUnit": "PC", "netAmount": 7000, "transactionCurrency": "INR", "referenceSdDocument": "89100002", "referenceSdDocumentItem": "10"},
+    {"billingDocument": "99100003", "billingDocumentItem": "10", "material": "SYN-SERUM", "billingQuantity": 4, "billingQuantityUnit": "PC", "netAmount": 1800, "transactionCurrency": "INR", "referenceSdDocument": "89100003", "referenceSdDocumentItem": "10"},
+    {"billingDocument": "99100003", "billingDocumentItem": "20", "material": "SYN-SHAMPOO", "billingQuantity": 8, "billingQuantityUnit": "PC", "netAmount": 2240, "transactionCurrency": "INR", "referenceSdDocument": "89100003", "referenceSdDocumentItem": "20"},
+    {"billingDocument": "99100003", "billingDocumentItem": "30", "material": "SYN-BALM", "billingQuantity": 6, "billingQuantityUnit": "PC", "netAmount": 2100, "transactionCurrency": "INR", "referenceSdDocument": "89100003", "referenceSdDocumentItem": "30"},
+    {"billingDocument": "99100004", "billingDocumentItem": "10", "material": "SYN-SHAMPOO", "billingQuantity": 12, "billingQuantityUnit": "PC", "netAmount": 3360, "transactionCurrency": "INR", "referenceSdDocument": "89100004", "referenceSdDocumentItem": "10"},
+    {"billingDocument": "99100005", "billingDocumentItem": "10", "material": "SYN-BALM", "billingQuantity": 15, "billingQuantityUnit": "PC", "netAmount": 5250, "transactionCurrency": "INR", "referenceSdDocument": "89100005", "referenceSdDocumentItem": "10"},
+    {"billingDocument": "99200005", "billingDocumentItem": "10", "material": "SYN-BALM", "billingQuantity": 15, "billingQuantityUnit": "PC", "netAmount": 5250, "transactionCurrency": "INR", "referenceSdDocument": "89100005", "referenceSdDocumentItem": "10"},
+    {"billingDocument": "99100006", "billingDocumentItem": "10", "material": "SYN-SERUM", "billingQuantity": 7, "billingQuantityUnit": "PC", "netAmount": 3150, "transactionCurrency": "INR", "referenceSdDocument": "89100006", "referenceSdDocumentItem": "10"},
+    {"billingDocument": "99200006", "billingDocumentItem": "10", "material": "SYN-SERUM", "billingQuantity": 7, "billingQuantityUnit": "PC", "netAmount": 3150, "transactionCurrency": "INR", "referenceSdDocument": "89100006", "referenceSdDocumentItem": "10"}
+  ],
+  "journal_entry_items_accounts_receivable": [
+    {"accountingDocument": "9910000001", "accountingDocumentItem": "1", "referenceDocument": "99100001", "amountInTransactionCurrency": 5900, "transactionCurrency": "INR", "postingDate": "2025-08-04", "documentDate": "2025-08-04", "accountingDocumentType": "RV", "customer": "390000001"},
+    {"accountingDocument": "9910000002", "accountingDocumentItem": "1", "referenceDocument": "99100002", "amountInTransactionCurrency": 7000, "transactionCurrency": "INR", "postingDate": "2025-08-05", "documentDate": "2025-08-05", "accountingDocumentType": "RV", "customer": "390000002"},
+    {"accountingDocument": "9910000003", "accountingDocumentItem": "1", "referenceDocument": "99100003", "amountInTransactionCurrency": 6140, "transactionCurrency": "INR", "postingDate": "2025-08-06", "documentDate": "2025-08-06", "accountingDocumentType": "RV", "customer": "390000003"},
+    {"accountingDocument": "9910000004", "accountingDocumentItem": "1", "referenceDocument": "99100004", "amountInTransactionCurrency": 3360, "transactionCurrency": "INR", "postingDate": "2025-08-07", "documentDate": "2025-08-07", "accountingDocumentType": "RV", "customer": "320000083"},
+    {"accountingDocument": "9910000005", "accountingDocumentItem": "1", "referenceDocument": "99100005", "amountInTransactionCurrency": 5250, "transactionCurrency": "INR", "postingDate": "2025-08-08", "documentDate": "2025-08-08", "accountingDocumentType": "RV", "customer": "390000001"},
+    {"accountingDocument": "9920000005", "accountingDocumentItem": "1", "referenceDocument": "99200005", "amountInTransactionCurrency": -5250, "transactionCurrency": "INR", "postingDate": "2025-08-11", "documentDate": "2025-08-11", "accountingDocumentType": "RV", "customer": "390000001"},
+    {"accountingDocument": "9910000006", "accountingDocumentItem": "1", "referenceDocument": "99100006", "amountInTransactionCurrency": 3150, "transactionCurrency": "INR", "postingDate": "2025-08-09", "documentDate": "2025-08-09", "accountingDocumentType": "RV", "customer": "390000003"},
+    {"accountingDocument": "9920000006", "accountingDocumentItem": "1", "referenceDocument": "99200006", "amountInTransactionCurrency": -3150, "transactionCurrency": "INR", "postingDate": "2025-08-12", "documentDate": "2025-08-12", "accountingDocumentType": "RV", "customer": "390000003"}
+  ]
+}

@@ -24,7 +24,7 @@ const START: Selection = { label: STATUS_LABELS.invoice_cancelled, statuses: ["i
 
 /** The home screen: how many orders reached each step, where the others stopped, and each order's story. */
 export default function OverviewPanel() {
-  const { selectedId, selectNode } = useAppState();
+  const { selectedId, selectNode, dataVersion } = useAppState();
   const [data, setData] = useState<{ overview: Overview; orders: OrderSummary[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -33,12 +33,16 @@ export default function OverviewPanel() {
   useEffect(() => {
     let cancelled = false;
     Promise.all([api.overview(), api.orders()])
-      .then(([overview, orders]) => !cancelled && setData({ overview, orders }))
+      .then(([overview, orders]) => {
+        if (cancelled) return;
+        setData({ overview, orders });
+        setError(null);
+      })
       .catch((err) => !cancelled && setError(describeError(err)));
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, dataVersion]);
 
   const listed = useMemo(() => (data ? ordersIn(data.orders, selection.statuses) : []), [data, selection]);
 
@@ -150,7 +154,7 @@ export default function OverviewPanel() {
           </ul>
         </section>
         <div className="min-h-0 overflow-y-auto border-l border-slate-200 pl-5">
-          {shownOrder && <OrderJourney key={shownOrder} orderId={shownOrder} />}
+          {shownOrder && <OrderJourney key={`${shownOrder}-${dataVersion}`} orderId={shownOrder} />}
         </div>
       </div>
     </div>

@@ -3,6 +3,8 @@ import type {
   AnswerStep,
   ChatResponse,
   GraphData,
+  ImportResult,
+  ImportTable,
   NodeDetail,
   OrderJourney,
   OrderSummary,
@@ -15,6 +17,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number, // 0 means the server could not be reached at all
+    readonly problems: string[] = [], // what to fix, when the server lists it
   ) {
     super(message);
     this.name = "ApiError";
@@ -34,13 +37,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!res.ok) {
     let detail = `Request failed (HTTP ${res.status}).`;
+    let problems: string[] = [];
     try {
       const body = await res.json();
       if (typeof body?.detail === "string") detail = body.detail;
+      if (typeof body?.detail?.message === "string") {
+        detail = body.detail.message;
+        problems = body.detail.problems ?? [];
+      }
     } catch {
       // body was not JSON; keep the generic message
     }
-    throw new ApiError(detail, res.status);
+    throw new ApiError(detail, res.status, problems);
   }
   return (await res.json()) as T;
 }
@@ -96,6 +104,15 @@ export const api = {
   journey: (orderId: string) => request<OrderJourney>(`/api/order/${encodeURIComponent(orderId)}/journey`),
   overview: () => request<Overview>("/api/overview"),
   orders: () => request<OrderSummary[]>("/api/orders"),
+  revision: () => request<{ revision: string }>("/api/revision"),
+  importTables: () => request<{ key_required: boolean; tables: ImportTable[] }>("/api/import/tables"),
+  importData: (body: Blob, type: string, options: { table: string; dryRun: boolean; key: string }) => {
+    const params = new URLSearchParams({ dry_run: String(options.dryRun) });
+    if (options.table) params.set("table", options.table);
+    const headers: Record<string, string> = { "Content-Type": type };
+    if (options.key) headers["X-Import-Key"] = options.key;
+    return request<ImportResult>(`/api/import?${params}`, { method: "POST", body, headers });
+  },
   chatStream,
   chat: (body: ChatBody) =>
     request<ChatResponse>("/api/chat", { method: "POST", body: JSON.stringify(body) }),

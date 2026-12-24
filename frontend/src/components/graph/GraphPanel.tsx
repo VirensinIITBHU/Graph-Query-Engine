@@ -12,7 +12,7 @@ import Legend from "./Legend";
 import NodeDetailPanel from "./NodeDetailPanel";
 
 export default function GraphPanel() {
-  const { highlightedIds, selectedId, selectNode } = useAppState();
+  const { highlightedIds, selectedId, selectNode, dataVersion } = useAppState();
   const [graph, setGraph] = useState<GraphData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -25,12 +25,16 @@ export default function GraphPanel() {
     let cancelled = false;
     api
       .graph()
-      .then((data) => !cancelled && setGraph(data))
+      .then((data) => {
+        if (cancelled) return;
+        setGraph(data);
+        setError(null);
+      })
       .catch((err) => !cancelled && setError(describeError(err)));
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, dataVersion]);
 
   const highlighted = useMemo(() => new Set(highlightedIds), [highlightedIds]);
   const focusing = focusOnAnswer && highlighted.size > 0;
@@ -112,7 +116,12 @@ export default function GraphPanel() {
 
         <Legend mode={mode} />
         {selectedId && (
-          <NodeDetailPanel key={selectedId} id={selectedId} onClose={() => selectNode(null)} onOpen={selectNode} />
+          <NodeDetailPanel
+            key={`${selectedId}-${dataVersion}`}
+            id={selectedId}
+            onClose={() => selectNode(null)}
+            onOpen={selectNode}
+          />
         )}
       </div>
     </div>

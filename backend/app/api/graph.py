@@ -134,9 +134,10 @@ def list_orders(status: FlowStatus | None = None):
     with read_session() as session:
         return session.run(
             """
-            MATCH (c:Customer)-[:PLACED]->(so:SalesOrder)
+            MATCH (so:SalesOrder)
             WHERE $status IS NULL OR so.flowStatus = $status
-            RETURN so.id AS id, c.name AS customer, so.totalNetAmount AS amount, so.flowStatus AS status,
+            OPTIONAL MATCH (c:Customer)-[:PLACED]->(so)
+            RETURN so.id AS id, coalesce(c.name, so.soldToParty) AS customer, so.totalNetAmount AS amount, so.flowStatus AS status,
                    left(so.creationDate, 10) AS date
             ORDER BY amount DESC, id
             """,
@@ -172,8 +173,9 @@ def get_order_journey(order_id: str):
             MATCH (so:SalesOrder {id: $id})
             OPTIONAL MATCH (c:Customer)-[:PLACED]->(so)
             RETURN so.id AS order, so.totalNetAmount AS amount, so.creationDate AS created,
-                   so.flowStatus AS flow_status, c.id AS customer_id, c.name AS customer,
-                   [(so)-[r:CONTAINS]->(p:Product) | {id: p.id, name: p.name, quantity: r.quantity}] AS products,
+                   so.flowStatus AS flow_status, so.soldToParty AS customer_id,
+                   coalesce(c.name, so.soldToParty) AS customer,
+                   [(so)-[r:CONTAINS]->(p:Product) | {id: p.id, name: coalesce(p.name, p.id), quantity: r.quantity}] AS products,
                    [(d:Delivery)-[:FULFILLS]->(so) |
                        {id: d.id, created: d.creationDate, goodsIssued: d.actualGoodsMovementDate}] AS deliveries,
                    [(b:BillingDocument)-[:BILLED_FOR]->(:Delivery)-[:FULFILLS]->(so) |

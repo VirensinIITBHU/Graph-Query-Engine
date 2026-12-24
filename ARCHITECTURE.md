@@ -44,6 +44,8 @@ The SAP order-to-cash tables are loaded as a **property graph** in Neo4j, becaus
 
 **Trade-off.** Loading into a graph is slower than a bulk SQL load. The cost is paid once, at seeding; reads stay fast for multi-hop questions.
 
+**Imports.** `POST /api/import` checks a file (`importing.py`), merges its rows with everything loaded so far, and runs the same loader as the seed job in one transaction, so readers never see a half-loaded graph. Links are rebuilt from the full set each time. This costs more than touching only the new rows, but files can arrive in any order, corrections leave no old links, and the result equals a fresh seed. Imported rows are stored in `imported-data/`, written only after the database commit. Analytics then run again; the API reports a new `revision`, which open pages poll every 10 seconds.
+
 ## 2. Graph analytics
 
 The seed job ends with Neo4j Graph Data Science (GDS 2.6) over the graph, treating links as undirected so that every link counts for both ends:
@@ -80,7 +82,7 @@ question ─► route ─┬─ off-topic or unknown ID ─► fixed reply, no q
 ## 4. Safety layers
 
 1. **Session mode.** Every query runs in a Neo4j READ session, so the server refuses writes. This is the real guarantee.
-2. **Account.** The app connects as `llm_reader`, not as admin. Community Edition has no roles, so this account alone does not restrict anything.
+2. **Account.** The chat and the views connect as `llm_reader`, not as admin; only imports use the admin account. Community Edition has no roles, so this account alone does not restrict anything.
 3. **Query check** (`guards.py`). Write and procedure keywords are rejected as whole words, and the query must start with a read clause.
 4. **Limits.** Results are capped at 200 rows and queries at 15 seconds.
 
@@ -105,6 +107,9 @@ Two checks catch queries that run but mislead: a label, link or property that do
 | `GET /api/order/{id}/journey` | One order's status and dated events. |
 | `GET /api/graph` | The whole graph: nodes with analytics fields and links. |
 | `GET /api/node/{id}` | One node's properties, analytics and direct neighbours. `404` if unknown. |
+| `POST /api/import?table=&dry_run=` | Add or update records. The body is the file (JSON, JSON Lines, CSV or TSV). `422` lists the rows to fix. |
+| `GET /api/import/tables` | Record types with their columns, and whether a key is needed. |
+| `GET /api/revision` | A value that changes when the data does. |
 | `GET /api/health` | `200` when the database answers, `503` otherwise. |
 
 Errors: a rate limit from the model returns `429` with a readable message; other failures return `500` with a generic message (the detail is logged server-side, not returned).
@@ -125,7 +130,7 @@ Next.js (App Router). The graph and chat are client components; the 2D/3D graph 
 
 | Suite | Needs | Run with |
 |---|---|---|
-| Guards, routing, answer check, charts | nothing | `make test-backend` |
+| Guards, routing, answer check, charts, imports | nothing | `make test-backend` |
 | Mocked API | nothing (LLM and database are fakes) | `make test-backend` |
 | Data checks | the seeded database | `make test-data` |
 | Live questions | the stack and an API key; skipped on rate limit | `make test-live` |
@@ -137,6 +142,7 @@ CI (`.github/workflows/ci.yml`) runs the backend unit and mocked suites and the 
 
 - Single database, single process: no horizontal scaling.
 - Chat history is in memory and per process.
-- No authentication: the API is for local or trusted use.
+- No authentication, apart from an optional key for imports: the API is for local or trusted use.
+- Imports assume one backend process; the lock that keeps them in order is in memory.
 - The model is a dependency for every question; the app reports its failures but does not work without one.
 - LangChain and LangGraph are pinned to 2024-era versions. Upgrading them is a separate task.

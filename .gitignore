@@ -44,3 +44,6 @@ venv/
 __pycache__/
 *.pyc
 .env
+
+# rows added through the app
+/imported-data/

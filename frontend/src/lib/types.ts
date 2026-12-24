@@ -151,3 +151,25 @@ export interface OrderSummary {
   status: FlowStatus;
   date: string;
 }
+
+export interface ImportTable {
+  name: string;
+  title: string;
+  required: string[];
+  columns: string[];
+}
+
+export interface ImportResult {
+  imported: boolean;
+  tables: {
+    table: string;
+    title: string;
+    rows: number;
+    new: number;
+    updated: number;
+    unchanged: number;
+    ignored_columns: string[];
+    preview: Record<string, unknown>[];
+  }[];
+  warnings: string[];
+}

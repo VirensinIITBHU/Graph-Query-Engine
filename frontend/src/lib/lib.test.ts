@@ -3,6 +3,7 @@ import { appReducer, initialAppState } from "./app-state";
 import { appendMessage, newSession, parseStoredSessions, titleFrom } from "./chat-sessions";
 import { filterGraph, focusSubgraph, frameOf, isDrag, isHighlightedLink, nodeAt, nodeColor, nodeSize, overlapsAny, endpointId, TYPE_COLORS } from "./graph-utils";
 import { daysBetween, formatCell, columnTitle, nextStep, ordersIn, STAGES } from "./orders";
+import { csvTemplate, curlExample, typeOfFile, typeOfText } from "./imports";
 import { readEvents } from "./sse";
 import type { GraphData, GraphNode } from "./types";
 
@@ -23,6 +24,13 @@ describe("app state reducer", () => {
     expect(appReducer(s, { type: "select", id: null }).selectedId).toBeNull();
   });
 
+  it("asks views to reload only when the data changes after the first look", () => {
+    const first = appReducer(initialAppState, { type: "revision", revision: "a" });
+    expect(first.dataVersion).toBe(0);
+    expect(appReducer(first, { type: "revision", revision: "a" })).toBe(first);
+    expect(appReducer(first, { type: "revision", revision: "b" }).dataVersion).toBe(1);
+  });
+
   it("returns the same state when nothing changes", () => {
     expect(appReducer(initialAppState, { type: "clearHighlight" })).toBe(initialAppState);
     expect(appReducer(initialAppState, { type: "select", id: null })).toBe(initialAppState);
@@ -33,7 +41,7 @@ describe("tabs", () => {
   it("opens on the overview, and 'show in graph' switches to the network", () => {
     expect(initialAppState.tab).toBe("overview");
     const s = appReducer({ ...initialAppState, selectedId: "1" }, { type: "showInGraph", ids: ["a", "a"] });
-    expect(s).toEqual({ tab: "network", highlightedIds: ["a"], selectedId: null });
+    expect(s).toEqual({ ...initialAppState, tab: "network", highlightedIds: ["a"], selectedId: null });
     expect(appReducer(s, { type: "tab", tab: "overview" }).highlightedIds).toEqual(["a"]);
   });
 });
@@ -197,5 +205,22 @@ describe("focus subgraph", () => {
 
   it("returns everything when nothing is focused", () => {
     expect(focusSubgraph(g, new Set())).toBe(g);
+  });
+});
+
+describe("adding data", () => {
+  it("picks the content type from the file name or the text", () => {
+    expect(typeOfFile("Orders.JSON")).toBe("application/json");
+    expect(typeOfFile("a.b.csv")).toBe("text/csv");
+    expect(typeOfFile("a.xlsx")).toBeNull();
+    expect(typeOfText('  [{"a":1}]')).toBe("application/json");
+    expect(typeOfText("a,b\n1,2")).toBe("text/csv");
+  });
+
+  it("builds a template with required columns first, and a command", () => {
+    const table = { name: "plants", title: "Plants", required: ["plant", "plantName"], columns: ["language", "plant", "plantName"] };
+    expect(csvTemplate(table)).toBe("plant,plantName,language\n");
+    expect(curlExample("http://x", "plants", true)).toContain("X-Import-Key");
+    expect(curlExample("http://x", "", false)).not.toContain("table=");
   });
 });

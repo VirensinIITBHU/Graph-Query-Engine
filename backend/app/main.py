@@ -8,7 +8,7 @@ load_dotenv()
 from fastapi import FastAPI, HTTPException  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from app.api import chat, graph  # noqa: E402
+from app.api import chat, graph, imports  # noqa: E402
 from app.db import close_all, read_session  # noqa: E402
 
 logging.basicConfig(
@@ -24,11 +24,12 @@ app.add_middleware(
     allow_origins=origins,
     allow_credentials=True,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-Import-Key"],
 )
 
 app.include_router(chat.router, prefix="/api")
 app.include_router(graph.router, prefix="/api")
+app.include_router(imports.router, prefix="/api")
 
 
 @app.get("/")

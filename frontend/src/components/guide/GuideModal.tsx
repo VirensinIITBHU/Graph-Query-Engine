@@ -38,7 +38,7 @@ export default function GuideModal({ open, onClose }: Props) {
           <section>
             <h3 className="mb-1 font-semibold text-slate-900">What this is</h3>
             <p>
-              It shows what happened to 100 sales orders, and answers questions about them. The Overview tab shows how
+              It shows what happened to a set of sales orders (100 in the sample data), and answers questions about them. The Overview tab shows how
               many orders reached each step and where the others stopped. The chat answers questions in English, Hindi
               or Hinglish. The Network tab is optional: it draws the same records as connected dots.
             </p>
@@ -60,7 +60,7 @@ export default function GuideModal({ open, onClose }: Props) {
 
           <section>
             <h3 className="mb-1 font-semibold text-slate-900">Questions to try</h3>
-            <p className="mb-2">These were checked against the data. The wording may vary; the facts should match:</p>
+            <p className="mb-2">These were checked against the sample data; adding data changes some results. The wording may vary; the facts should match:</p>
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-300">
@@ -88,6 +88,16 @@ export default function GuideModal({ open, onClose }: Props) {
                 ))}
               </tbody>
             </table>
+          </section>
+
+          <section>
+            <h3 className="mb-1 font-semibold text-slate-900">Adding data</h3>
+            <ul className="ml-5 list-disc space-y-1">
+              <li>Press <strong>Add data</strong> and choose a JSON or CSV file, or paste text. You see a check and a preview before anything is saved.</li>
+              <li>A row whose ID already exists updates that record. Files can arrive in any order; links appear once both records are there.</li>
+              <li>If one row has a problem, nothing is saved, and you are told which row to fix.</li>
+              <li>Open pages pick up new data within about 10 seconds.</li>
+            </ul>
           </section>
 
           <section>

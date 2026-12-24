@@ -1,7 +1,17 @@
 from app.db import get_admin_driver
+from app.services.dataset import TABLES
 
 # Raise this whenever the loaded data or its shape changes: bootstrap rebuilds graphs with an older version.
 DATA_VERSION = 2
+
+NODES = [
+    ("business_partners", "Customer"),
+    ("products", "Product"),
+    ("sales_order_headers", "SalesOrder"),
+    ("outbound_delivery_headers", "Delivery"),
+    ("billing_document_headers", "BillingDocument"),
+    ("journal_entry_items_accounts_receivable", "JournalEntry"),
+]
 
 LABELS = ["Customer", "Product", "SalesOrder", "Delivery", "BillingDocument", "JournalEntry", "Plant"]
 
@@ -23,10 +33,46 @@ SET so.flowStatus = CASE
 class GraphBuilder:
     def __init__(self):
         self.driver = get_admin_driver()
+        self._tx = None
 
     def _run(self, query: str, **params):
+        if self._tx is not None:
+            self._tx.run(query, **params).consume()
+            return
         with self.driver.session() as session:
             session.run(query, **params).consume()
+
+    def load(self, tables: dict[str, list], clear: bool = False, stamp: bool = False):
+        """
+        Bring the graph in line with these rows, in one transaction: readers see the old graph until it is complete.
+        Links are always rebuilt, so a changed row leaves no old link behind. `clear` also drops records without a row.
+        """
+        def work(tx):
+            self._tx = tx
+            try:
+                if clear:
+                    self.clear()
+                self._run("MATCH (a)-[r]->() WHERE any(l IN labels(a) WHERE l IN $labels) DELETE r", labels=LABELS)
+                for table, label in NODES:
+                    self.insert_nodes(label, TABLES[table].key[0], tables[table])
+                self.set_customer_details(tables["business_partner_addresses"])
+                self.set_product_names(tables["product_descriptions"])
+                self.link_customer_to_order(tables["sales_order_headers"])
+                self.link_order_to_product(tables["sales_order_items"])
+                self.link_delivery_to_order(tables["outbound_delivery_items"])
+                self.link_delivery_to_plant(tables["outbound_delivery_items"], tables["plants"])
+                self.link_billing_items(tables["billing_document_items"])
+                self.link_billing_to_accounting(tables["billing_document_headers"])
+                self.classify_billing()
+                self.set_flow_status()
+                if stamp:
+                    self.stamp_version()
+            finally:
+                self._tx = None
+
+        self.setup_constraints()  # schema changes cannot share a transaction with data
+        with self.driver.session() as session:
+            session.execute_write(work)
 
     def clear(self):
         """Remove this app's records. They are always fully recreated from the source files."""
@@ -65,8 +111,6 @@ class GraphBuilder:
             """
             MATCH (b:BillingDocument)
             SET b.kind = CASE WHEN b.billingDocumentType = 'S1' THEN 'cancellation' ELSE 'invoice' END
-            SET b.status = CASE WHEN b.kind = 'cancellation' THEN null
-                                WHEN b.billingDocumentIsCancelled THEN 'cancelled' ELSE 'valid' END
             """
         )
         self._run(
@@ -74,6 +118,15 @@ class GraphBuilder:
             MATCH (c:BillingDocument {kind: 'cancellation'})
             MATCH (i:BillingDocument {id: c.cancelledBillingDocument})
             MERGE (c)-[:CANCELS]->(i)
+            """
+        )
+        # The cancellation can arrive before the invoice's own flag is updated, so either one counts.
+        self._run(
+            """
+            MATCH (b:BillingDocument)
+            SET b.status = CASE WHEN b.kind = 'cancellation' THEN null
+                                WHEN b.billingDocumentIsCancelled OR EXISTS {(b)<-[:CANCELS]-()} THEN 'cancelled'
+                                ELSE 'valid' END
             """
         )
 
@@ -90,8 +143,9 @@ class GraphBuilder:
             """
             UNWIND $rows AS row
             MATCH (o:SalesOrder {id: row.salesOrder}) MATCH (p:Product {id: row.material})
+            WITH o, p, sum(row.requestedQuantity) AS quantity, sum(row.netAmount) AS amount
             MERGE (o)-[r:CONTAINS]->(p)
-            SET r.quantity = row.requestedQuantity, r.amount = row.netAmount
+            SET r.quantity = quantity, r.amount = amount
             """, rows=rows)
 
     def link_delivery_to_order(self, rows: list):
@@ -125,8 +179,9 @@ class GraphBuilder:
             """
             UNWIND $rows AS row
             MATCH (b:BillingDocument {id: row.billingDocument}) MATCH (p:Product {id: row.material})
+            WITH b, p, sum(row.billingQuantity) AS quantity, sum(row.netAmount) AS amount
             MERGE (b)-[r:BILLS_PRODUCT]->(p)
-            SET r.quantity = row.billingQuantity, r.amount = row.netAmount
+            SET r.quantity = quantity, r.amount = amount
             """, rows=rows)
 
     def link_billing_to_accounting(self, rows: list):
