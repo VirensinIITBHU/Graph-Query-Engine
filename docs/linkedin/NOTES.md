@@ -1,22 +1,6 @@
 # LinkedIn notes: facts and screenshots
 
-Collected on 2026-12-24 from the local working copy (HEAD `9fb4706` plus the uncommitted changes that are committed alongside this file), with the stack started by `make up`. Every number below was read from the running app or database or measured on this machine. Anything that could not be checked is marked **not verified**.
-
-## Read this before posting
-
-- **The running database is not the plain sample.** It also holds rows imported through the app (12 files in `imported-data/`, written 2026-12-24 00:17), including the synthetic records from `docs/examples/synthetic-orders.json`. Their names start with "Synthetic" (3 customers, 1 plant). So the live numbers differ from the README:
-
-  | | README (sample only) | Running database |
-  |---|---|---|
-  | Records (nodes) | 554 | 597 |
-  | Links (relationships) | 1,050 | 1,122 |
-  | Sales orders | 100 | 112 |
-  | Orders with a valid invoice | 3 | 7 |
-  | Orders whose invoice was cancelled | 80 | 82 |
-  | Total order value | ₹70,878.31 | ₹1,29,757.81 |
-
-  The screenshots show the running database, so synthetic names appear in 05 (plant SY01), 07 (order list) and the network views. Quote the sample numbers only with the words "in the sample data".
-- One synthetic delivery ships for an order of a real sample customer (320000083 → plant SY01). That comes from the synthetic file, not from a bug.
+Collected on 2026-12-24/25 from the local working copy, with the stack started by `make up`. The database held **the sample data only**: rows imported earlier were moved out of the project and the graph was rebuilt with `make seed FORCE_SEED=1`. Every number below was read from the running app or database, or measured on this machine. Anything that could not be checked is marked **not verified**.
 
 ## Screenshots (`docs/linkedin/`)
 
@@ -24,23 +8,25 @@ All are 3200×2000 PNGs (1600×1000 viewport, device scale factor 2), taken with
 
 | File | What it shows |
 |---|---|
-| `01-network-3d.png` | All 597 records in 3D, rotated and zoomed to fill the panel |
-| `02-network-2d.png` | All 597 records in 2D |
-| `03-answer-in-graph.png` | "Trace order 740543 from start to finish." The network is focused on the answer's records (15 of 597), with the chat beside it |
+| `01-network-3d.png` | All 554 records in 3D, rotated and zoomed to fill the panel |
+| `02-network-2d.png` | All 554 records in 2D |
+| `03-answer-in-graph.png` | "Trace order 740543 from start to finish." The network is focused on the answer's records (15 of 554), with the chat beside it. The view was panned by dragging so the legend does not cover the chain |
 | `04-cypher.png` | The same answer with "How I got this" open (verified query) |
 | `05-ai-written-cypher.png` | A 3-relationship question that no verified query covers: the model wrote the Cypher (badge "AI-written query") |
-| `06-hindi.png` | "कितने ऑर्डर के इनवॉइस रद्द हुए?", answered in Hindi from a verified query |
+| `06-hindi.png` | "कितने ऑर्डर के इनवॉइस रद्द हुए?", answered in Hindi (80) from a verified query |
 | `07-overview.png` | The overview funnel, with order 740543's dated replay played to the end |
 | `08-add-data-preview.png` | New feature: Add data, check and preview of `docs/examples/new-order.json` (a dry run, nothing saved) |
 | `09-add-data-error.png` | New feature: a pasted CSV with one bad row; nothing is imported and the problems are named by row |
 | `10-add-data-api.png` | New feature: the same import for other systems, the `curl` call shown in the app |
-| `demo.mp4` | 14.5 s, 1600×1000, H.264, 1.7 MB: the 3D graph rotating, then "Trace order 740543…" and the network focusing on its records |
+| `demo.mp4` | 13.5 s, 1600×1000, H.264, 1.4 MB. Two clips joined: 6 s of the 3D graph rotating, then 7.5 s of the answer to "Trace order 740543…" with the network focusing on its records. The 5 s wait for the answer in between was cut |
 
 Not captured: the live refresh of open pages after a real import (feature 6 below). Showing it would mean writing to the database, and this run only did dry runs.
 
+Model used: `openai/gpt-oss-20b` throughout. Screenshots 01–02 and 07–10 need no model. 03–06 and the video were answered through OpenRouter, because the Groq free tier's limit of 100 requests a day had been reached. It is the same model name on both providers.
+
 ## Features added or changed since commit 9fb4706
 
-All of these are in the uncommitted changes that this commit adds. The "why" comes from the README, ARCHITECTURE.md, the guide and code comments. Any motivation beyond those is **not verified**.
+The "why" comes from the README, ARCHITECTURE.md, the guide and code comments. Any motivation beyond those is **not verified**.
 
 | # | Feature | What it does | Why (as the docs state it) | Main file |
 |---|---|---|---|---|
@@ -55,15 +41,16 @@ All of these are in the uncommitted changes that this commit adds. The "why" com
 | 9 | Optional import key | With `IMPORT_API_KEY` set, imports need the `X-Import-Key` header. CORS allows that header | "Set it if anyone other than you can reach the backend" | `backend/app/api/imports.py`, `.env.example` |
 | 10 | Examples, tests, docs | `docs/examples/` (one order, a CSV, a synthetic set). `tests/test_importing.py` (17 tests), now in CI and `make test-backend`. README, ARCHITECTURE and the in-app guide describe imports | | `backend/tests/test_importing.py` |
 
-## Counts from the running database
+## Counts from the running database (sample data)
 
-Queried through the app's read-only account at the time of the screenshots.
+Queried through the app's read-only account.
 
-- **Nodes:** 597
-- **Relationships:** 1,122
-- **Node types:** 7. BillingDocument 171, JournalEntry 131, SalesOrder 112, Delivery 94, Product 72, Customer 11, Plant 6
-- **Relationship types:** 8. BILLS_PRODUCT 256, CONTAINS 182, BILLED_FOR 171, POSTED_TO 131, PLACED 112, FULFILLS 94, SHIPS_FROM 94, CANCELS 82
-- **Orders by status:** invoice_cancelled 82, no_delivery 18, invoiced 7, not_invoiced 5
+- **Nodes:** 554
+- **Relationships:** 1,050
+- **Node types:** 7. BillingDocument 163 (83 invoices + 80 cancellations), JournalEntry 123, SalesOrder 100, Delivery 86, Product 69, Customer 8, Plant 5
+- **Relationship types:** 8. BILLS_PRODUCT 245, CONTAINS 167, BILLED_FOR 163, POSTED_TO 123, PLACED 100, FULFILLS 86, SHIPS_FROM 86, CANCELS 80
+- **Orders by status:** invoice_cancelled 80, no_delivery 14, not_invoiced 3, invoiced 3
+- **Total order value:** ₹70,878.31
 
 ## Cypher from screenshot 04 (verified query `order_flow`)
 
@@ -88,85 +75,111 @@ Rows (1):
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 740543 | invoiced | 245.9 | 320000082 | Nguyen-Davis | 80754575 | 2025-04-29 | 90628265 | 245.9 | valid | null | null | 9400123662 |
 
-Answer shown: "Order 740543 was placed by customer Nguyen-Davis (320000082), goods were issued on 2025-04-29, invoice 90628265 was issued for 245.9 INR, and journal entry 9400123662 recorded the transaction."
+Answer in the screenshot: "The order 740543 was created for customer 320000082 Nguyen-Davis, amount 245.9 INR, goods were issued on 2025-04-29, invoiced as 90628265 with a valid invoice status, and a journal entry 9400123662 was recorded. No cancellation occurred."
 
 ## Cypher from screenshot 05 (written by the model)
 
-Question: "For customer 320000083, which plants shipped the deliveries for their orders, and how many deliveries came from each plant?" No verified query covers deliveries per plant for one customer. The app labelled it "AI-written query".
+Question: "Count the cancelled invoices per plant: follow each cancelled invoice to the delivery it billed and the plant that delivery shipped from." No verified query covers this (the closest, `deliveries_by_plant`, counts all deliveries). The app labelled it "AI-written query".
 
 ```cypher
-MATCH (c:Customer {id: '320000083'})
-MATCH (c)-[:PLACED]->(so:SalesOrder)
-MATCH (d:Delivery)-[:FULFILLS]->(so)
-MATCH (d)-[:SHIPS_FROM]->(p:Plant)
-WITH p.id AS plantId, p.name AS plantName,
-count(DISTINCT d.id) AS deliveryCount
-RETURN plantId, plantName, deliveryCount
-ORDER BY deliveryCount DESC
+MATCH (c:BillingDocument {kind:'cancellation'})
+MATCH (c)-[:CANCELS]->(inv:BillingDocument {kind:'invoice'})
+MATCH (inv)-[:BILLED_FOR]->(del:Delivery)
+MATCH (del)-[:SHIPS_FROM]->(pl:Plant)
+WITH pl, count(DISTINCT c) AS cancelledCount
+RETURN pl.id AS plantId, pl.name AS plantName, cancelledCount
+ORDER BY cancelledCount DESC
 LIMIT 50
 ```
 
-Rows (2):
+Rows (4):
 
-| plantId | plantName | deliveryCount |
+| plantId | plantName | cancelledCount |
 |---|---|---|
-| WB05 | Cookmouth Plant | 72 |
-| SY01 | Synthetic Jaipur Plant | 1 |
+| WB05 | Cookmouth Plant | 71 |
+| 1301 | North Matthewview Plant | 7 |
+| KA05 | Jessicaside Plant | 1 |
+| MH05 | East Adrianamouth Plant | 1 |
 
-Checked before the screenshot. My own query `(:Customer {id:'320000083'})-[:PLACED]->(:SalesOrder)<-[:FULFILLS]-(d:Delivery)-[:SHIPS_FROM]->(pl:Plant)` with `count(DISTINCT d)` returns the same two rows, and so does the SQL below. Note: the same question asked once earlier through the API produced a different query, with an extra `(so)-[:CONTAINS]->(p:Product)` match. It returned the same rows. AI-written queries are not deterministic between runs.
+Answer in the screenshot: "There are 71 cancelled invoices from Cookmouth Plant, 7 from North Matthewview Plant, 1 from Jessicaside Plant, and 1 from East Adrianamouth Plant."
+
+Checked before the screenshot, by two independent routes that both return exactly these 4 rows (71 + 7 + 1 + 1 = 80, all cancelled invoices):
+- my own Cypher: `MATCH (pl:Plant)<-[:SHIPS_FROM]-(d:Delivery)<-[:BILLED_FOR]-(i:BillingDocument {kind:'invoice'})<-[:CANCELS]-(:BillingDocument) RETURN pl.id, pl.name, count(DISTINCT i)`
+- the SQL below, on the source JSONL.
+
+The model counts cancellation documents (`count(DISTINCT c)`), not invoices. That gives the same numbers here because each cancelled invoice has exactly one cancellation.
+
+### The same question worded differently failed
+
+First wording: "For each plant, how many invoices for deliveries shipped from it were later cancelled?" Asked twice (once on Groq, once on OpenRouter), the model wrote a query that returned 0 rows both times, and the app answered "No matching records were found in the data." The query from the first attempt:
+
+```cypher
+MATCH (p:Plant)-[:SHIPS_FROM]->(d:Delivery)
+MATCH (d)-[:BILLED_FOR]->(inv:BillingDocument)
+WHERE inv.kind = 'invoice' AND inv.status = 'valid'
+MATCH (canc:BillingDocument)-[:CANCELS]->(inv)
+WHERE canc.kind = 'cancellation'
+WITH p, count(DISTINCT inv.id) AS cancelledInvoices
+RETURN p.id AS plantId, cancelledInvoices
+ORDER BY cancelledInvoices DESC
+LIMIT 50
+```
+
+It reverses two relationships (`SHIPS_FROM` and `BILLED_FOR`) and asks for *valid* invoices that were cancelled. The safety checks pass it, because every label, relationship and property exists. The answer was not wrong in a misleading way: it said nothing was found and showed the query. But it shows the limit of AI-written queries, and why the common questions use verified ones.
 
 ## Graph vs SQL: one 3-relationship question
 
-Question: for customer 320000083, how many deliveries shipped from each plant?
+Question: how many cancelled invoices per plant?
 
-Path: Customer -[PLACED]-> SalesOrder <-[FULFILLS]- Delivery -[SHIPS_FROM]-> Plant (3 relationships).
+Path: Plant <-[SHIPS_FROM]- Delivery <-[BILLED_FOR]- Invoice <-[CANCELS]- Cancellation (3 relationships).
 
 ```cypher
-MATCH (:Customer {id:'320000083'})-[:PLACED]->(so:SalesOrder)<-[:FULFILLS]-(d:Delivery)-[:SHIPS_FROM]->(pl:Plant)
-RETURN pl.id AS plant, pl.name AS name, count(DISTINCT d) AS deliveries ORDER BY deliveries DESC
+MATCH (pl:Plant)<-[:SHIPS_FROM]-(d:Delivery)<-[:BILLED_FOR]-(i:BillingDocument {kind:'invoice'})<-[:CANCELS]-(:BillingDocument)
+RETURN pl.id AS plant, pl.name AS name, count(DISTINCT i) AS cancelledInvoices
+ORDER BY cancelledInvoices DESC, plant
 ```
 
-The equivalent SQL on the source tables uses **4 JOINs** (5 tables). The plant and the order reference sit on the delivery *items*, and the delivery header is joined because the graph only has a Delivery for an existing header:
+The equivalent SQL on the source tables uses **5 JOINs** (6 table references). The plant sits on the delivery items, and the delivery reference on the billing items. The billing header table is joined twice: once as the invoice, once as its cancellation (type S1). The loader uses the same rule (`billingDocumentType = 'S1'` means cancellation).
 
 ```sql
-SELECT p.plant, p.plantName, COUNT(DISTINCT di.deliveryDocument) AS deliveries
-FROM business_partners bp
-JOIN sales_order_headers so       ON so.soldToParty = bp.businessPartner
-JOIN outbound_delivery_items di   ON di.referenceSdDocument = so.salesOrder
-JOIN outbound_delivery_headers dh ON dh.deliveryDocument = di.deliveryDocument
-JOIN plants p                     ON p.plant = di.plant
-WHERE bp.businessPartner = '320000083'
+SELECT p.plant, p.plantName, COUNT(DISTINCT inv.billingDocument) AS cancelledInvoices
+FROM plants p
+JOIN outbound_delivery_items di    ON di.plant = p.plant
+JOIN outbound_delivery_headers dh  ON dh.deliveryDocument = di.deliveryDocument
+JOIN billing_document_items bi     ON bi.referenceSdDocument = dh.deliveryDocument
+JOIN billing_document_headers inv  ON inv.billingDocument = bi.billingDocument AND inv.billingDocumentType <> 'S1'
+JOIN billing_document_headers can  ON can.cancelledBillingDocument = inv.billingDocument AND can.billingDocumentType = 'S1'
 GROUP BY p.plant, p.plantName
-ORDER BY deliveries DESC;
+ORDER BY cancelledInvoices DESC, p.plant;
 ```
 
-For the SQL, the JSONL was loaded into an in-memory SQLite database with the same merge the seed job uses (sample rows, then `imported-data/` rows by key, via `app.services.dataset.load_all`). Rows loaded: business_partners 11, sales_order_headers 112, outbound_delivery_headers 94, outbound_delivery_items 149, plants 45.
+For the SQL, the sample JSONL was loaded into an in-memory SQLite database with the seed job's own reader (`app.services.dataset.load_all`). Rows loaded: plants 44, outbound_delivery_items 137, outbound_delivery_headers 86, billing_document_items 245, billing_document_headers 163 (no missing document types).
 
-**Both return the same result:** WB05 Cookmouth Plant 72, SY01 Synthetic Jaipur Plant 1.
+**Both return the same result:** WB05 Cookmouth Plant 71, 1301 North Matthewview Plant 7, KA05 Jessicaside Plant 1, MH05 East Adrianamouth Plant 1.
 
 Speed, measured on this machine (200 runs each):
 
 | Engine | Median | p95 | What is measured |
 |---|---|---|---|
-| SQLite 3, in memory, no indexes, in-process | **0.103 ms** | 0.107 ms | query execution in the same Python process |
-| Neo4j 5.17 (Docker), server time | 1.0 ms | 2 ms | `result_available_after + result_consumed_after`, after 20 warm-up runs |
-| Neo4j, client round trip | 1.53 ms | 4.31 ms | Python driver over Bolt to the container |
+| SQLite 3, in memory, no indexes, in-process | **0.271 ms** | 0.278 ms | query execution in the same Python process |
+| Neo4j 5.17 (Docker), server time | 1.0 ms | 1 ms | `result_available_after + result_consumed_after`, after 20 warm-up runs; Neo4j reports whole milliseconds |
+| Neo4j, client round trip | 0.811 ms | 1.471 ms | Python driver over Bolt to the container |
 
-**SQL was faster here, about 10×.** At this size (hundreds of rows) the graph has no speed advantage, and the comparison is not like for like (in-process SQLite vs a database server over the network). The fair claim is about the query's shape, not speed: 1 pattern line in Cypher vs 4 JOINs over item-level tables in SQL.
+**SQL was faster here, about 3–4×.** At this size (a few hundred rows) the graph has no speed advantage, and the comparison is not like for like (in-process SQLite vs a database server over the network). The fair claim is about the query's shape, not speed: 1 pattern line in Cypher vs 5 JOINs, including a self-join, over item-level tables in SQL.
 
-## Test results (run 2026-12-24 against the running stack)
+## Test results (sample data, same code as this commit)
 
 | Suite | Command | Ran | Passed | Failed | Skipped |
 |---|---|---|---|---|---|
 | Backend unit + mocked API (guards, answers, mocked API, imports) | `make test-backend` | 72 | 72 | 0 | 0 |
-| Data checks against the database | `make test-data` | 11 tests (17 checks with subtests) | 5 tests | 6 tests (12 checks) | 0 |
-| Live questions through the real model | `python3 -m unittest tests.test_chat_queries` | 14 | 3 | 4 | 7 |
+| Data checks against the database | `make test-data` | 11 | 11 | 0 | 0 |
+| Live questions through the real model (OpenRouter, `openai/gpt-oss-20b`) | `python3 -m unittest tests.test_chat_queries` | 14 | 14 | 0 | 0 |
 | Frontend unit tests (Vitest) | `make test-frontend` | 27 | 27 | 0 | 0 |
 | Frontend lint, type check, production build | `make test-frontend` | | all passed | | |
 
-- **Every data-check and live failure compares against sample-only numbers** and gets the imported data's numbers. For example: 112 orders vs 100 expected, total ₹1,29,757.81 vs ₹70,878.31, 82 cancelled vs 80. The README warns about this: "adding data changes some results, and then `make test-data` and `make test-live` fail too." The safety checks passed (read-only account cannot write, flow status matches the links, every verified query runs).
-- The 7 live tests were skipped because the model's rate limit was reached ("model rate limit reached; re-run later").
-- To get an all-green run, test against the sample only: move `imported-data/` aside and run `make seed FORCE_SEED=1`. **Not done**, because it would change your database.
+- Backend unit and frontend results are from 2026-12-24. The code has not changed since.
+- The data checks and live questions were run on 2026-12-24/25 after the sample-only reseed. The same live suite on Groq ran 6 questions, all passing, and skipped 8 because Groq's free tier allows 100 requests a day.
+- With the extra imported rows still loaded, the data checks and 3–4 live questions failed. All of those failures compared against sample-only numbers (e.g. 112 orders vs 100 expected, 82 cancelled vs 80). The README warns that adding data makes these suites fail.
 
 ## Bugs and surprises (from commit messages and code comments only)
 
@@ -179,7 +192,7 @@ Speed, measured on this machine (200 runs each):
 - **Highlights were found by a regex over the answer text.** Now only IDs returned by the query are highlighted (commit `6904222`).
 - **Per-question state carried over into retries**; prompts built with f-strings had brace-escaping bugs (commit `6904222`).
 - **2D clicks were unreliable.** Clicks are now worked out from node positions with a margin, and tiny mouse movements are ignored (commit `9fb4706`).
-- **An import can clear the ID cache while a question is being answered**, so the agent reads a local copy (`workflow.py`, uncommitted change).
+- **An import can clear the ID cache while a question is being answered**, so the agent reads a local copy (`workflow.py`).
 - **An empty CSV cell must not erase an existing value** on update (`importing.py`).
 
 ## Where the sales dataset came from
@@ -188,6 +201,7 @@ Speed, measured on this machine (200 runs each):
 
 ## How this was produced
 
-- Stack: `make up` with the existing `.env`. No key was printed, screenshotted or committed.
+- Stack: `make up` with the existing `.env`. No key was printed, screenshotted or committed. For the model calls, only the backend was pointed at OpenRouter, through a temporary Compose override outside the repository. It was switched back to the `.env` settings (Groq) afterwards.
 - Screenshots and video: Playwright (Python) driving headless Chromium; video cut and encoded with ffmpeg. The capture scripts are not part of the repository.
 - The SQLite comparison and timings used throwaway scripts outside the repository.
+- Rows imported through the app before this run are kept outside the project in `../imported-data-backup-2026-12-24/`, not in this commit.
