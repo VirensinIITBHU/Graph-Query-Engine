@@ -37,3 +37,18 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build
+
+  data:
+    name: Data checks (Docker Compose, real Neo4j)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      # Compose starts the backend only after Neo4j is healthy and the seed job has loaded the graph.
+      - run: docker compose up -d --build backend
+      # The tests skip themselves when the database is unreachable, so ask for it first: here that is a failure.
+      - run: docker compose exec -T backend python -c "from app.db import read_session; read_session().run('RETURN 1').consume()"
+      - run: docker compose exec -T backend python -m unittest tests.test_data -v
+      - if: failure()
+        run: docker compose logs --no-color
