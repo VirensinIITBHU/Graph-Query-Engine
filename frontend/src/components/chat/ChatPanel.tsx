@@ -57,6 +57,8 @@ export default function ChatPanel() {
   useEffect(() => {
     const stored = sortSessions(parseStoredSessions(localStorage.getItem(STORAGE_KEY)));
     const first = stored[0] ?? newSession();
+    // The first render must match the server's, so this one extra render is intended.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSessions(stored.length > 0 ? stored : [first]);
     setActiveId(first.id);
     setVoiceSupported(speechConstructor() !== null);
