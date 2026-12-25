@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Frontend
 
-## Getting Started
+The Next.js app for the [Supply Chain Context Graph](../README.md): the overview, order replay, chat, network view and the **Add data** window.
 
-First, run the development server:
+The easiest way to run it is `make up` in the repository root, which also starts the backend and the database. To work on the frontend alone, keep those running and start a second copy with live reload. The backend accepts requests from port 3000 only, so stop the frontend container first:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+docker compose stop frontend   # in the repository root
+cd frontend
+npm ci
+npm run dev                    # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`NEXT_PUBLIC_API_URL` sets the backend address (default `http://localhost:8000`). It is read when the app is built. To use another port for the frontend, add its address to `CORS_ORIGINS` in the root `.env`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run lint
+npx tsc --noEmit
+npm test          # unit tests for src/lib
+npm run build
+```
 
-## Learn More
+`make test-frontend` in the repository root runs all four, and so does CI.
 
-To learn more about Next.js, take a look at the following resources:
+## Where things are
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Folder | What is in it |
+|---|---|
+| `src/app/` | the page, layout and global styles |
+| `src/components/` | `overview`, `chat`, `graph`, `import` and `guide`, plus the header, main panel and status banner |
+| `src/lib/` | API client, types, shared state and pure helpers, tested in `lib.test.ts` |
