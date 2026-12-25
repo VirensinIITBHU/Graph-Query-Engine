@@ -22,9 +22,21 @@ ALLOWED_START = re.compile(r"\s*(MATCH|OPTIONAL|WITH|UNWIND|RETURN)\b", re.IGNOR
 FINAL_LIMIT = re.compile(r"\bLIMIT\s+(\d+)\s*$", re.IGNORECASE)
 
 
+# Text in quotes, names in backticks, and comments. Matched together, left to right, so a quote inside a
+# comment (or // inside a quoted text) is read the way Neo4j reads it.
+QUOTED_OR_COMMENT = re.compile(
+    r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`[^`]*`|//[^\n]*|/\*.*?\*/""", re.DOTALL)
+
+
+def strip_comments(cypher: str) -> str:
+    """Remove comments. A LIMIT inside one does not limit anything, and one after the LIMIT would hide it."""
+    return QUOTED_OR_COMMENT.sub(lambda m: " " if m.group().startswith("/") else m.group(), cypher)
+
+
 def clean_cypher(cypher: str) -> str:
-    """Strip markdown fences, a lead-in line ("Here is the query:") and trailing semicolons the model sometimes adds."""
-    text = cypher.replace("```cypher", "").replace("```", "").strip()
+    """Strip markdown fences, comments, a lead-in line ("Here is the query:") and trailing semicolons the model sometimes adds."""
+    text = cypher.replace("```cypher", "").replace("```", "")
+    text = strip_comments(text).strip()
     lines = text.splitlines()
     while len(lines) > 1 and not ALLOWED_START.match(lines[0]):
         lines.pop(0)
@@ -35,7 +47,11 @@ def check_read_only(cypher: str) -> str | None:
     """Return a human-readable problem if the query is not a plain read, else None."""
     if not cypher:
         return "The query is empty."
-    match = FORBIDDEN_KEYWORDS.search(cypher)
+    if "\\u" in cypher:
+        # Neo4j may decode these before reading the query, so they could hide a quote or a keyword.
+        return "The query uses a \\u escape. Write the character itself instead."
+    # Quoted text is data: a product called 'Gift Set' is not a SET clause.
+    match = FORBIDDEN_KEYWORDS.search(QUOTED_OR_COMMENT.sub(" ", cypher))
     if match:
         return f"The query uses {match.group(1).upper()}, which is not allowed. Only read queries are permitted."
     if not ALLOWED_START.match(cypher):

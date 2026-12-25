@@ -42,6 +42,25 @@ class ReadOnlyCheck(unittest.TestCase):
         self.assertIsNone(check_read_only("MATCH (so:SalesOrder) RETURN so.settled, so.offset LIMIT 5"))
         self.assertIsNone(check_read_only("MATCH (n) WHERE n.createdBy = 'x' RETURN n LIMIT 5"))
 
+    def test_keywords_inside_quoted_text_are_allowed(self):
+        for q in [
+            "MATCH (p:Product) WHERE toLower(p.name) CONTAINS 'gift set' RETURN p.id",
+            'MATCH (p:Product) WHERE p.name = "Drop Earrings" RETURN p.id',
+            r"MATCH (c:Customer) WHERE c.name = 'Merge \'n\' Call' RETURN c.id",
+        ]:
+            self.assertIsNone(check_read_only(q), q)
+
+    def test_quotes_cannot_hide_a_write(self):
+        for q in [
+            "MATCH (n) WHERE n.name = 'x' DELETE n",
+            "MATCH (n) /* ' */ DELETE n /* ' */",
+            "MATCH (n) // '\nDELETE n // '",
+            r"MATCH (n) WHERE n.name = 'a\\' DELETE n //'",
+            "MATCH (n) WHERE n.name = 'never closed DELETE n",
+            r"MATCH (n) WHERE n.name = 'a\u0027 DELETE n //'",
+        ]:
+            self.assertIsNotNone(check_read_only(q), q)
+
     def test_must_start_with_a_read_clause(self):
         self.assertIsNotNone(check_read_only("DROP INDEX foo"))
         self.assertIsNotNone(check_read_only(""))
@@ -68,6 +87,17 @@ class LimitHandling(unittest.TestCase):
 
     def test_clean_cypher_strips_fences_and_semicolons(self):
         self.assertEqual(clean_cypher("```cypher\nMATCH (n) RETURN n;\n```"), "MATCH (n) RETURN n")
+
+    def test_limit_in_a_comment_does_not_count(self):
+        self.assertEqual(ensure_limit(clean_cypher("MATCH (n) RETURN n // LIMIT 5000")), "MATCH (n) RETURN n\nLIMIT 50")
+
+    def test_comment_after_the_limit_does_not_hide_it(self):
+        q = "MATCH (n) RETURN n LIMIT 5 // top five"
+        self.assertEqual(ensure_limit(clean_cypher(q)), "MATCH (n) RETURN n LIMIT 5")
+
+    def test_slashes_in_quoted_text_are_not_comments(self):
+        q = "MATCH (n) WHERE n.name = 'http://x' RETURN n"
+        self.assertEqual(clean_cypher(q), q)
 
 
 class SilentMistakes(unittest.TestCase):
