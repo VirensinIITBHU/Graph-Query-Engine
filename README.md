@@ -1,5 +1,7 @@
 # Supply Chain Context Graph
 
+[![CI](https://github.com/VirensinIITBHU/Graph-Query-Engine/actions/workflows/ci.yml/badge.svg)](https://github.com/VirensinIITBHU/Graph-Query-Engine/actions/workflows/ci.yml)
+
 See what happened to every order in a sales dataset, and ask about it in English, Hindi or Hinglish. The data is stored as a **Neo4j graph**. For each question an LLM picks a tested query, or writes a new read-only one, and the answer is checked against the rows that query returned.
 
 ![The overview: of 100 orders, 86 have a delivery, 83 were invoiced and 3 invoices are still valid](docs/images/overview.jpg)
